@@ -1,10 +1,15 @@
 <?php
 
+use App\Http\Controllers\QuestionMediaController;
 use App\Http\Controllers\Student\EntryController;
 use App\Http\Controllers\Student\ExamController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/masuk');
+
+// Gambar soal (privat; guru ber-MFA atau siswa dengan sesi aktif).
+Route::get('/media/soal/{exam}/{file}', QuestionMediaController::class)
+    ->whereNumber('exam')->middleware('throttle:120,1')->name('question-media');
 
 /*
 | Halaman siswa (tanpa akun, DECISIONS #10). CSP ketat, Blade + Alpine (build CSP).

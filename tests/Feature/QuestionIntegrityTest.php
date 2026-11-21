@@ -7,6 +7,7 @@ use App\Models\Exam;
 use App\Models\Question;
 use App\Models\User;
 use App\Services\ExamLifecycle;
+use App\Support\QuestionHtml;
 
 it('masih bisa mengedit soal saat draf dan di lobi', function (ExamStatus $status) {
     $exam = Exam::factory()->status($status)->create();
@@ -14,7 +15,7 @@ it('masih bisa mengedit soal saat draf dan di lobi', function (ExamStatus $statu
 
     $q->update(['body' => 'Diperbaiki']);
 
-    expect($q->fresh()->body)->toBe('Diperbaiki');
+    expect(QuestionHtml::toPlainText($q->fresh()->body))->toBe('Diperbaiki');
 })->with([ExamStatus::Draft, ExamStatus::Ready]);
 
 it('menolak edit, hapus, dan ubah kunci soal setelah ujian dimulai', function (ExamStatus $status) {

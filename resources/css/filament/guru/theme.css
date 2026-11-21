@@ -721,3 +721,71 @@
 .fi-ta-table > thead > tr > th {
     background: transparent;
 }
+
+/* ---------- G-05 editor teks soal ---------- */
+.ik-rich-box {
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.ik-rich-toolbar {
+    display: flex;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ik-muted);
+}
+.ik-rich-toolbar button {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    padding: 4px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+.ik-rich-toolbar button:hover {
+    background: var(--ik-surface);
+    box-shadow: var(--ik-raised-sm);
+    color: var(--ik-ink);
+}
+.ik-rich-toolbar button:focus-visible {
+    outline: 3px solid var(--ik-sage-ink);
+}
+.ik-rich {
+    min-height: 120px;
+    outline: none;
+    font-weight: 400;
+    font-size: 15px;
+    line-height: 24px;
+    color: var(--ik-ink);
+    overflow-wrap: anywhere;
+}
+.ik-rich:focus-visible {
+    box-shadow: 0 0 0 3px var(--ik-sage-ink);
+    border-radius: 8px;
+}
+.ik-rich p,
+.ik-rich-view p {
+    margin: 0 0 4px;
+}
+.ik-rich p[dir='rtl'],
+.ik-rich-view p[dir='rtl'] {
+    font-family: 'Amiri', 'Traditional Arabic', serif;
+    font-size: 24px;
+    line-height: 40px;
+}
+.ik-rich img,
+.ik-rich-view img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 12px;
+    margin: 4px 0;
+}
+.ik-rich:empty::before,
+.ik-rich > p:only-child:has(> br:only-child)::before {
+    content: 'Tulis atau tempel teks soal di sini…';
+    color: var(--ik-muted);
+}

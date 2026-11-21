@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * hanya diubah lewat aksi (ExamLifecycle), bukan mass assignment.
  */
 #[Fillable([
-    'title', 'subject_id', 'period_id', 'cohort_id', 'duration_minutes', 'ends_at',
+    'title', 'exam_label', 'subject_id', 'period_id', 'cohort_id', 'duration_minutes', 'ends_at',
     'shuffle_questions', 'shuffle_options', 'lock_answered_questions', 'lock_enabled',
     'result_visibility',
 ])]
@@ -60,6 +60,16 @@ class Exam extends Model
     {
         static::creating(function (Exam $exam) {
             $exam->access_token ??= static::generateAccessToken();
+            // Periode akademik otomatis = periode aktif (untuk rekap per periode, GUIDE §9).
+            $exam->period_id ??= Period::query()->where('is_active', true)->orderByDesc('id')->value('id');
+        });
+
+        // Judul dibentuk otomatis "Mapel — Periode ujian" (G-04, DECISIONS #14).
+        static::saving(function (Exam $exam) {
+            if (filled($exam->exam_label) && $exam->subject_id && ($exam->isDirty(['exam_label', 'subject_id']) || blank($exam->title))) {
+                $subject = Subject::find($exam->subject_id)?->name;
+                $exam->title = $subject ? $subject.' — '.$exam->exam_label : $exam->exam_label;
+            }
         });
     }
 

@@ -18,11 +18,23 @@
             </label>
             <label class="ik-label">Hasil untuk siswa
                 <select class="ik-field" wire:model="result_visibility">
+                    <option value="score">Skor saja, setelah ujian ditutup</option>
                     <option value="none">Tidak ditampilkan</option>
-                    <option value="score">Skor saja, setelah hasil dirilis</option>
                 </select>
             </label>
-            <div class="text-[13px] ik-muted">Kunci jawaban dan pembahasan tidak pernah tampil ke siswa.</div>
+            <div class="text-[13px] ik-muted">Skor tampil setelah Anda menekan "Rilis hasil ke siswa" di halaman Hasil. Kunci jawaban tidak pernah tampil ke siswa.</div>
+            @if ($teachers->isNotEmpty())
+                <fieldset class="ik-label border-0 p-0 m-0">
+                    <legend class="mb-1.5">Pengawas lain (boleh membuka lobi/monitoring dan melihat hasil)</legend>
+                    <div class="flex flex-wrap gap-x-5 gap-y-2">
+                        @foreach ($teachers as $t)
+                            <label class="flex items-center gap-2 text-[14px] font-medium" style="color: var(--ik-ink)">
+                                <input type="checkbox" class="size-4 accent-[#4E6240]" value="{{ $t->id }}" wire:model="supervisorIds">{{ $t->name }}
+                            </label>
+                        @endforeach
+                    </div>
+                </fieldset>
+            @endif
             <div class="flex justify-end"><button type="submit" class="ik-btn">Simpan setelan</button></div>
         </form>
 

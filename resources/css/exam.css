@@ -195,6 +195,11 @@ button, input, textarea, select { font: inherit; color: inherit; }
 
 .question-meta { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 14px; font-weight: 600; color: var(--muted); }
 .question-body { display: flex; flex-direction: column; gap: 8px; }
+.question-body p { margin: 0; font-size: 17px; line-height: 28px; font-weight: 600; overflow-wrap: anywhere; }
+.question-body p[dir='rtl'] { font-family: var(--font-arabic); font-size: 24px; line-height: 40px; font-weight: 400; }
+.question-body img, .sheet-question img { max-width: 100%; height: auto; border-radius: 12px; display: block; }
+.sheet-question p { margin: 0; }
+.sheet-question p[dir='rtl'] { font-family: var(--font-arabic); font-size: 18px; line-height: 30px; }
 .question-line { font-size: 17px; line-height: 28px; font-weight: 600; overflow-wrap: anywhere; min-height: 1em; }
 .question-line[dir='rtl'] { font-family: var(--font-arabic); font-size: 24px; line-height: 40px; font-weight: 400; }
 .info-block { border-radius: var(--radius-md); padding: 16px; }

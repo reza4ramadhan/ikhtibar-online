@@ -6,6 +6,7 @@ use App\Exceptions\QuestionLockedException;
 use App\Filament\Resources\Exams\ExamResource;
 use App\Filament\Resources\Exams\Pages\Concerns\InteractsWithExamEditor;
 use App\Services\ExamQuestionWriter;
+use App\Support\QuestionHtml;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
@@ -14,6 +15,8 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Url;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
 
 /**
  * Langkah "2. Soal" (G-05): daftar soal di kiri, editor satu soal di kanan.
@@ -23,6 +26,7 @@ class EditExamQuestions extends Page
 {
     use InteractsWithExamEditor;
     use InteractsWithRecord;
+    use WithFileUploads;
 
     protected static string $resource = ExamResource::class;
 
@@ -37,6 +41,9 @@ class EditExamQuestions extends Page
     public ?string $selected = null;
 
     public bool $dirty = false;
+
+    /** @var TemporaryUploadedFile|null "Gambar" di toolbar editor */
+    public $imageUpload = null;
 
     public function mount(int|string $record): void
     {
@@ -81,6 +88,29 @@ class EditExamQuestions extends Page
         if (str_starts_with($name, 'questions.')) {
             $this->dirty = true;
         }
+    }
+
+    /**
+     * Unggah gambar soal: hanya PNG/JPG/WebP (bukan SVG), maks. 2 MB, disimpan di disk privat
+     * dengan nama acak. Dilayani lewat QuestionMediaController dengan cek akses.
+     */
+    public function updatedImageUpload(): void
+    {
+        abort_if($this->readOnly() || Gate::denies('update', $this->exam()), 403);
+        $this->validate(['imageUpload' => ['required', 'file', 'max:2048', 'mimes:png,jpg,jpeg,webp', 'mimetypes:image/png,image/jpeg,image/webp']], [
+            'imageUpload.mimes' => 'Gambar harus PNG, JPG, atau WebP.',
+            'imageUpload.mimetypes' => 'Gambar harus PNG, JPG, atau WebP.',
+            'imageUpload.max' => 'Gambar maksimal 2 MB.',
+        ]);
+
+        $ext = match ($this->imageUpload->getMimeType()) {
+            'image/png' => 'png', 'image/webp' => 'webp', default => 'jpg',
+        };
+        $name = Str::random(40).'.'.$ext;
+        $this->imageUpload->storeAs('soal/'.$this->exam()->id, $name, 'local');
+        $this->imageUpload = null;
+
+        $this->dispatch('ik-image-uploaded', key: $this->selected, url: route('question-media', ['exam' => $this->exam()->id, 'file' => $name], absolute: false));
     }
 
     public function select(string $key): void
@@ -214,7 +244,7 @@ class EditExamQuestions extends Page
         $validator = Validator::make(['questions' => array_values($this->questions)], [
             'questions' => ['array', 'max:300'],
             'questions.*.type' => ['required', Rule::in(['mcq', 'true_false', 'info'])],
-            'questions.*.body' => ['nullable', 'string', 'max:20000'],
+            'questions.*.body' => ['nullable', 'string', 'max:100000'],
             'questions.*.points' => ['nullable', 'numeric', 'min:0', 'max:999'],
             'questions.*.options' => ['array', 'max:8'],
             'questions.*.options.*.body' => ['nullable', 'string', 'max:2000'],
@@ -246,10 +276,10 @@ class EditExamQuestions extends Page
     public function problemsFor(array $q): array
     {
         if ($q['type'] === 'info') {
-            return trim((string) $q['body']) === '' ? ['teks'] : [];
+            return QuestionHtml::hasContent($q['body']) ? [] : ['teks'];
         }
         $problems = [];
-        if (trim((string) $q['body']) === '') {
+        if (! QuestionHtml::hasContent($q['body'])) {
             $problems[] = 'teks';
         }
         if ($q['type'] === 'mcq') {

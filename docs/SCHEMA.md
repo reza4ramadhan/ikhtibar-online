@@ -74,17 +74,18 @@ Impor dari Excel (G-03) menolak seluruh file kalau ada baris tidak valid, termas
 ### exams
 | Kolom | Tipe | Catatan |
 |---|---|---|
-| title | string | contoh: "Aqidah I — UTS" |
+| title | string | Dibentuk otomatis "Mapel — Periode ujian", contoh: "Aqidah I — UTS" (DECISIONS #14) |
+| exam_label | string(100) | "Periode ujian" di G-04, teks bebas: "UTS", "Ujian Level 1" |
 | subject_id | FK subjects | |
-| period_id | FK periods, nullable | Untuk rekap per periode |
+| period_id | FK periods, nullable | Periode akademik untuk rekap; diisi otomatis dengan periode aktif |
 | cohort_id | FK cohorts | Peserta = siswa aktif di kelas ini |
-| created_by | FK users | Pengampu |
+| created_by | FK users | Pengampu (pemilik ujian); hanya admin yang bisa mengganti |
 | duration_minutes | smallint unsigned | |
 | access_token | string(6), unique | Kode ujian yang diumumkan pengawas; bisa dibuat ulang |
 | status | enum `draft`,`ready`,`open`,`closed`,`archived` | index. `ready` = lobi terbuka (G-08 Lobi) |
 | entry_open | boolean, default true | "Pintu masuk"; kalau false, siswa baru tidak bisa bergabung |
 | started_at | timestamp, nullable | Saat pengawas menekan "Mulai ujian"; waktu berjalan serentak dari sini |
-| ends_at | timestamp, nullable | Batas akhir mutlak opsional |
+| ends_at | timestamp, nullable | Batas akhir mutlak opsional (tidak tampil di UI saat ini) |
 | closed_at | timestamp, nullable | |
 | shuffle_questions | boolean, default true | |
 | shuffle_options | boolean, default true | Tidak berlaku untuk `true_false` |
@@ -107,7 +108,7 @@ Alur status: `draft → ready → open → closed → archived`. `ready → draf
 |---|---|---|
 | exam_id | FK exams, cascade | index(exam_id, sort_order) |
 | type | enum `mcq`,`true_false`,`info` | `info` = blok petunjuk, tidak dinilai |
-| body | longText | Bisa berisi teks Arab; HTML disanitasi saat disimpan |
+| body | longText | HTML tersanitasi (DECISIONS #16): `p[dir]`, `br`, `b/strong`, `i/em`, `img` dari `/media/soal/…`; bisa berisi teks Arab |
 | explanation | text, nullable | Pembahasan (tidak pernah dikirim ke siswa selama ujian) |
 | points | decimal(5,2), default 1 | Bobot. `info` selalu 0 |
 | sort_order | smallint unsigned | |

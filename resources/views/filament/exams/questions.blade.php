@@ -20,10 +20,10 @@
                             wire:click="select('{{ $key }}')" aria-current="{{ $selected === $key ? 'true' : 'false' }}">
                         <span class="min-w-0 truncate" x-sortable-handle>
                             @if ($q['type'] === 'info')
-                                <strong>i</strong> {{ \Illuminate\Support\Str::limit(trim(strtok($q['body'] ?: 'Blok info', "\n")), 32) }}
+                                <strong>i</strong> {{ \App\Support\QuestionHtml::snippet($q['body'], 32) ?: 'Blok info' }}
                             @else
                                 <strong>{{ $this->numberFor($key) }}.</strong>
-                                {{ \Illuminate\Support\Str::limit(trim(preg_replace('/\s+/u', ' ', $q['body'])), 32) ?: '(belum ada teks)' }}
+                                {{ \App\Support\QuestionHtml::snippet($q['body'], 32) ?: '(belum ada teks)' }}
                             @endif
                         </span>
                         @if ($q['type'] === 'info')
@@ -63,20 +63,26 @@
                     @endunless
                 </div>
 
-                <label class="ik-label">
-                    {{ $q['type'] === 'info' ? 'Isi petunjuk' : 'Teks soal (tempel dari Word: teks Arab & harakat dipertahankan)' }}
-                    <textarea class="ik-field" rows="5" dir="auto" maxlength="20000" @disabled($readOnly)
-                              wire:model.live.debounce.400ms="questions.{{ $selected }}.body"></textarea>
-                </label>
-
-                @if (trim($q['body']) !== '' && preg_match('/[\x{0590}-\x{08FF}\x{FB1D}-\x{FDFF}\x{FE70}-\x{FEFF}]/u', $q['body']))
-                    <div class="ik-notice ik-inset flex flex-col gap-2" aria-label="Tampilan siswa">
-                        <span class="ik-eyebrow">Tampilan siswa</span>
-                        @foreach (preg_split('/\r?\n/', $q['body']) as $line)
-                            <p @class(['ik-arabic' => $this::isRtl($line), 'text-[15px]' => ! $this::isRtl($line)]) dir="{{ $this::isRtl($line) ? 'rtl' : 'ltr' }}">{{ $line }}</p>
-                        @endforeach
+                {{-- Editor teks dengan toolbar persis prototype G-05: B · I · Gambar · Arab (RTL). --}}
+                <div class="ik-label">
+                    <span id="body-label-{{ $selected }}">{{ $q['type'] === 'info' ? 'Isi petunjuk' : 'Teks soal (tempel dari Word: teks Arab & harakat dipertahankan)' }}</span>
+                    <div class="ik-inset ik-rich-box" wire:key="editor-{{ $selected }}" wire:ignore
+                         x-data="ikRichEditor(@js($selected), @js($readOnly))">
+                        @unless ($readOnly)
+                            <div class="ik-rich-toolbar" role="toolbar" aria-label="Format teks soal">
+                                <button type="button" x-on:mousedown.prevent x-on:click="exec('bold')" aria-label="Tebal"><b>B</b></button>
+                                <button type="button" x-on:mousedown.prevent x-on:click="exec('italic')" aria-label="Miring"><em>I</em></button>
+                                <button type="button" x-on:mousedown.prevent x-on:click="pickImage()">Gambar</button>
+                                <button type="button" x-on:mousedown.prevent x-on:click="toggleRtl()">Arab (RTL)</button>
+                                <input type="file" class="sr-only" x-ref="file" accept="image/png,image/jpeg,image/webp" wire:model="imageUpload" tabindex="-1">
+                            </div>
+                        @endunless
+                        <div x-ref="area" class="ik-rich" role="textbox" aria-multiline="true" aria-labelledby="body-label-{{ $selected }}"
+                             contenteditable="{{ $readOnly ? 'false' : 'true' }}"></div>
                     </div>
-                @endif
+                    @error('imageUpload')<span class="text-sm ik-error-text">{{ $message }}</span>@enderror
+                    <span wire:loading wire:target="imageUpload" class="text-xs ik-muted">Mengunggah gambar…</span>
+                </div>
 
                 @if ($q['type'] === 'mcq')
                     <div class="text-xs font-semibold ik-muted">Opsi (klik lingkaran untuk menandai kunci · Enter di opsi terakhir menambah opsi)</div>

@@ -56,18 +56,18 @@ it('menampilkan lobi dan tidak memberikan soal sebelum ujian dimulai', function 
         ->assertJsonPath('status', 'waiting');
 });
 
-it('mengirim soal sesuai layout tanpa kunci jawaban, pembahasan, atau poin', function () {
+it('mengirim soal sesuai layout dengan bobot, tanpa kunci jawaban atau pembahasan', function () {
     $s = startedSession($this->exam);
 
     $response = asDevice(...$s)->getJson(route('student.exam.questions', $s[0]))->assertOk();
 
     expect($response->json('items.*.id'))->toBe($s[0]->layoutQuestionIds())
         ->and($response->json('items.0.type'))->toBe('info')
-        ->and(array_keys($response->json('items.1')))->toBe(['id', 'type', 'body', 'options'])
+        ->and(array_keys($response->json('items.1')))->toBe(['id', 'type', 'body', 'points', 'options'])
         ->and(array_keys($response->json('items.1.options.0')))->toBe(['id', 'body'])
         ->and($response->getContent())->not->toContain('is_correct')
         ->and($response->getContent())->not->toContain('PEMBAHASAN-RAHASIA')
-        ->and($response->getContent())->not->toContain('points');
+        ->and($response->getContent())->not->toContain('explanation');
 });
 
 it('menyimpan jawaban secara idempoten dan menilai saat dikumpulkan', function () {

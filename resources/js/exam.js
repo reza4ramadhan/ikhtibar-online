@@ -122,6 +122,8 @@ Alpine.data('examApp', () => ({
         }, HEARTBEAT_MS);
         window.addEventListener('online', () => this.flush());
 
+        this.$watch('pos', () => this.paintBody());
+        this.$watch('items', () => this.paintBody());
         this.applyStatus(this.config.status);
     },
 
@@ -265,6 +267,17 @@ Alpine.data('examApp', () => ({
         return (this.current?.body ?? '').split(/\r?\n/);
     },
 
+    /**
+     * Isi soal adalah HTML yang sudah disanitasi server (SECURITY §8). Build CSP Alpine melarang
+     * x-html, jadi isi dipasang di sini setiap kali soal berganti.
+     */
+    paintBody() {
+        this.$nextTick(() => {
+            const el = this.$root.querySelector('[data-question-body]');
+            if (el) el.innerHTML = this.current?.body ?? '';
+        });
+    },
+
     get currentHeading() {
         if (!this.current) return '';
         if (this.currentIsInfo) return 'Petunjuk';
@@ -274,9 +287,11 @@ Alpine.data('examApp', () => ({
 
     get currentTypeLabel() {
         const type = this.current?.type;
-        if (type === 'mcq') return 'Pilihan ganda';
-        if (type === 'true_false') return 'Benar/salah';
-        return '';
+        const label = { mcq: 'Pilihan ganda', true_false: 'Benar/salah' }[type];
+        if (!label) return '';
+        // Bobot ditampilkan seperti prototype S-04 ("Pilihan ganda · bobot 2").
+        const points = Number(this.current.points ?? 0).toLocaleString('id-ID', { maximumFractionDigits: 2 });
+        return `${label} · bobot ${points}`;
     },
 
     get currentReadOnly() {
@@ -532,6 +547,7 @@ Alpine.data('previewApp', () => ({
         this.items = JSON.parse(this.$el.dataset.items ?? '[]');
         let n = 0;
         this.labels = this.items.map((item) => (item.type === 'info' ? 'i' : String(++n)));
+        this.$watch('pos', () => this.paintBody());
     },
 
     get current() {
@@ -543,13 +559,25 @@ Alpine.data('previewApp', () => ({
     get currentLines() {
         return (this.current?.body ?? '').split(/\r?\n/);
     },
+    /**
+     * Isi soal adalah HTML yang sudah disanitasi server (SECURITY §8). Build CSP Alpine melarang
+     * x-html, jadi isi dipasang di sini setiap kali soal berganti.
+     */
+    paintBody() {
+        this.$nextTick(() => {
+            const el = this.$root.querySelector('[data-question-body]');
+            if (el) el.innerHTML = this.current?.body ?? '';
+        });
+    },
     get currentHeading() {
         if (!this.current) return '';
         if (this.currentIsInfo) return 'Petunjuk';
         return `Soal ${this.labels[this.pos]} dari ${this.labels.filter((l) => l !== 'i').length}`;
     },
     get currentTypeLabel() {
-        return { mcq: 'Pilihan ganda', true_false: 'Benar/salah' }[this.current?.type] ?? '';
+        const label = { mcq: 'Pilihan ganda', true_false: 'Benar/salah' }[this.current?.type];
+        if (!label) return '';
+        return `${label} · bobot ${Number(this.current.points ?? 0).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`;
     },
     get atStart() {
         return this.pos === 0;

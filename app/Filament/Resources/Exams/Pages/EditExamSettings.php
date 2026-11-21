@@ -8,6 +8,7 @@ use App\Enums\ResultVisibility;
 use App\Filament\Resources\Exams\ExamActions;
 use App\Filament\Resources\Exams\ExamResource;
 use App\Filament\Resources\Exams\Pages\Concerns\InteractsWithExamEditor;
+use App\Models\User;
 use App\Services\ExamReadiness;
 use App\Support\Audit;
 use Filament\Actions\Action;
@@ -37,6 +38,9 @@ class EditExamSettings extends Page
 
     public string $result_visibility = 'none';
 
+    /** @var list<int> Pengawas lain (dipindah dari langkah Info agar Info sama dengan prototype). */
+    public array $supervisorIds = [];
+
     public function mount(int|string $record): void
     {
         $this->record = $this->resolveRecord($record);
@@ -45,6 +49,7 @@ class EditExamSettings extends Page
         $this->shuffle_options = $exam->shuffle_options;
         $this->lock_answered_questions = $exam->lock_answered_questions;
         $this->result_visibility = $exam->result_visibility->value;
+        $this->supervisorIds = $exam->supervisors()->pluck('users.id')->map(fn ($id) => (int) $id)->all();
     }
 
     public static function canAccess(array $parameters = []): bool
@@ -57,7 +62,11 @@ class EditExamSettings extends Page
     public function saveDraft(): void
     {
         abort_if(Gate::denies('update', $this->exam()), 403);
-        $this->validate(['result_visibility' => ['required', Rule::enum(ResultVisibility::class)]]);
+        $this->validate([
+            'result_visibility' => ['required', Rule::enum(ResultVisibility::class)],
+            'supervisorIds' => ['array'],
+            'supervisorIds.*' => ['integer'],
+        ]);
 
         $exam = $this->exam();
         // Pengacakan & penutupan soal hanya bisa diubah sebelum ujian dimulai.
@@ -72,6 +81,13 @@ class EditExamSettings extends Page
 
         $changed = array_keys($exam->getDirty());
         $exam->save();
+
+        $allowed = User::query()->where('is_active', true)->whereKey($this->supervisorIds)
+            ->where('id', '!=', $exam->created_by)->pluck('id')->all();
+        $sync = $exam->supervisors()->sync($allowed);
+        if (array_filter($sync)) {
+            $changed[] = 'supervisors';
+        }
         if ($changed && $exam->status !== ExamStatus::Draft) {
             Audit::log('exam.settings_changed', $exam, ['changed' => $changed]);
         }
@@ -105,6 +121,8 @@ class EditExamSettings extends Page
             'scored' => $scored,
             'complete' => max(0, $scored - $brokenQuestions),
             'editable' => $exam->status->questionsEditable(),
+            'teachers' => User::query()->where('is_active', true)->where('id', '!=', $exam->created_by)
+                ->orderBy('name')->get(['id', 'name']),
         ];
     }
 

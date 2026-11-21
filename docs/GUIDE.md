@@ -67,7 +67,7 @@ Target deploy: **Hostinger shared hosting paket Business** (akun yang sama denga
 3. **Timer dihitung di server**, serentak sejak pengawas menekan "Mulai ujian": `deadline_at = min(exam.ends_at, exam.started_at + duration + extra_minutes)`. Siswa yang terlambat mendapat sisa waktu (DECISIONS #11). Browser hanya menampilkan hitung mundur berdasarkan `deadline_at` dari server.
 4. **Waktu tetap berjalan selama terkunci** (default). Pengawas bisa menambah `extra_minutes` per sesi.
 5. **Satu perangkat per sesi.** Saat siswa memilih nama, server membuat `device_token` dan menyimpannya di browser; token ini satu-satunya bukti identitas sesi. Nama yang sudah dipakai tidak bisa dipilih lagi tanpa izin pengawas (`device_requests`, Fase 2). Request dengan token berbeda ke sesi yang sedang berjalan dicatat sebagai kunci `second_device`, dan sesi dikunci.
-6. **Kunci jawaban tidak pernah dikirim ke browser mahasiswa.** Respons soal hanya berisi `id`, `body`, dan opsi (`id`, `body`).
+6. **Kunci jawaban tidak pernah dikirim ke browser mahasiswa.** Respons soal hanya berisi `id`, `type`, `body` (HTML tersanitasi), `points` (bobot, ditampilkan seperti prototype S-04; DECISIONS #15), dan opsi (`id`, `body`).
 7. Masuk ujian butuh **kode ujian** (6 karakter) yang diumumkan pengawas di ruangan. Kode hanya berlaku selama ujian `ready`/`open` dan pintu masuk (`entry_open`) terbuka.
 8. Setiap kunci dan buka kunci dicatat di `lock_events`: siapa yang membuka, kapan, dan catatannya. Data ini untuk audit, jangan dihapus.
 9. Soal milik ujian berstatus `open`/`closed`/`archived` **tidak boleh diedit**. Ini mencegah nilai berubah setelah ujian. Satu-satunya pengecualian adalah aksi "Perbaiki kunci" (G-10) yang menghitung ulang skor dan tercatat di audit log.

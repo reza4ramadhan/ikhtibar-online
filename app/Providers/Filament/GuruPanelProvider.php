@@ -19,6 +19,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
@@ -77,6 +78,7 @@ class GuruPanelProvider extends PanelProvider
             ->darkMode(false)
             ->sidebarWidth('15rem')
             ->renderHook(PanelsRenderHook::SIDEBAR_FOOTER, fn () => view('filament.partials.sidebar-footer'))
+            ->renderHook(PanelsRenderHook::HEAD_END, fn () => Blade::render("@vite('resources/js/guru-editor.js')"))
             ->renderHook(PanelsRenderHook::SIMPLE_PAGE_START, fn () => view('filament.partials.login-logo'))
             ->renderHook(PanelsRenderHook::AUTH_LOGIN_FORM_AFTER, fn () => view('filament.partials.login-footer'))
             ->favicon(asset('images/logo-sekolah-dai.jpg'))

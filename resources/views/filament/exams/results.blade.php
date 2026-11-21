@@ -69,7 +69,7 @@
                             <select class="ik-field" wire:model.live="corrQuestionId" @disabled(! $corrSession)>
                                 <option value="">Pilih soal…</option>
                                 @foreach ($questions as $n => $q)
-                                    <option value="{{ $q->id }}">Soal {{ $n + 1 }} · {{ \Illuminate\Support\Str::limit(trim(preg_replace('/\s+/u', ' ', $q->body)), 40) }}</option>
+                                    <option value="{{ $q->id }}">Soal {{ $n + 1 }} · {{ \App\Support\QuestionHtml::snippet($q->body, 40) }}</option>
                                 @endforeach
                             </select>
                         </label>
@@ -134,7 +134,7 @@
                                     @php($a = $viewAnswers->get($q->id))
                                     <tr wire:key="va-{{ $q->id }}">
                                         <td>{{ $n + 1 }}</td>
-                                        <td class="max-w-[280px]" dir="ltr">{{ \Illuminate\Support\Str::limit(trim(preg_replace('/\s+/u', ' ', $q->body)), 70) }}</td>
+                                        <td class="max-w-[280px]" dir="ltr">{{ \App\Support\QuestionHtml::snippet($q->body, 70) }}</td>
                                         <td>
                                             <span @class(['ik-pill', 'ik-pill-ok' => $a?->is_correct, 'ik-pill-bad' => $a && ! $a->is_correct, 'ik-pill-info' => ! $a])>
                                                 {{ $query->optionLabel($q, $a?->question_option_id) ?? 'Tidak dijawab' }}
@@ -169,7 +169,7 @@
                             @foreach ($questions as $n => $q)
                                 <tr wire:key="k-{{ $q->id }}">
                                     <td>{{ $n + 1 }}</td>
-                                    <td class="max-w-[280px]" dir="ltr">{{ \Illuminate\Support\Str::limit(trim(preg_replace('/\s+/u', ' ', $q->body)), 70) }}</td>
+                                    <td class="max-w-[280px]" dir="ltr">{{ \App\Support\QuestionHtml::snippet($q->body, 70) }}</td>
                                     <td>{{ $query->optionLabel($q, $q->correctOption()?->id) }}</td>
                                     <td>
                                         @php($rate = $correctRates[$q->id] ?? null)
@@ -190,7 +190,7 @@
             @if ($keyQuestion && $canEdit && $finished)
                 <form class="ik-card" wire:submit="saveKey">
                     <h2>Perbaiki kunci · Soal {{ $questions->search(fn ($q) => $q->id === $keyQuestion->id) + 1 }}</h2>
-                    <div class="text-sm" dir="auto">{{ $keyQuestion->body }}</div>
+                    <div class="text-sm ik-rich-view">{!! \App\Support\QuestionHtml::sanitize($keyQuestion->body) !!}</div>
                     <div class="text-xs font-semibold ik-muted">Klik lingkaran untuk memilih kunci yang benar</div>
                     @foreach ($keyQuestion->options as $i => $option)
                         @php($isKey = $keyOptionId === $option->id)

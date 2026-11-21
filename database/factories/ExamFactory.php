@@ -15,6 +15,7 @@ class ExamFactory extends Factory
     {
         return [
             'title' => fake()->randomElement(['Aqidah I', 'Fiqih Ibadah']).' — UTS',
+            'exam_label' => 'UTS',
             'subject_id' => Subject::factory(),
             'cohort_id' => Cohort::factory(),
             'created_by' => User::factory(),

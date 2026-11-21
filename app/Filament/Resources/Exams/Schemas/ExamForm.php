@@ -2,9 +2,10 @@
 
 namespace App\Filament\Resources\Exams\Schemas;
 
+use App\Enums\UserRole;
 use App\Models\Cohort;
 use App\Models\Exam;
-use Filament\Forms\Components\DateTimePicker;
+use App\Models\User;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Grid;
@@ -12,8 +13,9 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 
 /**
- * Langkah "1. Info" (G-04). Langkah "2. Soal" dan "3. Setelan & cek" adalah halaman
- * kustom (EditExamQuestions, EditExamSettings) supaya tata letaknya sama dengan prototype.
+ * Langkah "1. Info" (G-04), persis prototype: Mata pelajaran, Periode ujian, Pengampu,
+ * Kelas peserta, Durasi. Judul dibentuk otomatis "Mapel — Periode ujian" (DECISIONS #14).
+ * Pengawas lain ada di langkah 3; periode akademik diisi otomatis (periode aktif).
  */
 class ExamForm
 {
@@ -22,28 +24,25 @@ class ExamForm
         return $schema->components([
             Section::make()->schema([
                 Grid::make(['default' => 1, 'md' => 2])->schema([
-                    TextInput::make('title')->label('Judul ujian')->placeholder('Aqidah I — UTS')
-                        ->required()->maxLength(255)->columnSpanFull(),
                     Select::make('subject_id')->label('Mata pelajaran')->relationship('subject', 'name')
                         ->searchable()->preload()->required(),
-                    Select::make('period_id')->label('Periode ujian')->relationship('period', 'name')
-                        ->getOptionLabelFromRecordUsing(fn ($record) => "{$record->name} ({$record->academic_year})")
-                        ->preload(),
+                    TextInput::make('exam_label')->label('Periode ujian')->placeholder('Ex: Ujian Level 1')
+                        ->required()->maxLength(100),
+                    Select::make('created_by')->label('Pengampu')
+                        ->options(fn () => User::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'))
+                        ->default(fn () => auth()->id())
+                        ->required()
+                        // Hanya admin yang menetapkan pengampu lain; pengajar selalu dirinya sendiri.
+                        ->disabled(fn () => ! auth()->user()?->isAdmin())
+                        ->dehydrated(fn () => (bool) auth()->user()?->isAdmin()),
                     Select::make('cohort_id')->label('Kelas peserta')->relationship('cohort', 'name')
                         ->getOptionLabelFromRecordUsing(fn (Cohort $record) => $record->name.' · '
                             .$record->students()->where('is_active', true)->count().' siswa')
                         ->searchable()->preload()->required(),
                     TextInput::make('duration_minutes')->label('Durasi (menit)')->integer()->minValue(5)->maxValue(600)
-                        ->default(90)->required(),
-                    Select::make('supervisors')->label('Pengawas lain')->multiple()
-                        ->relationship('supervisors', 'name', fn ($query) => $query->where('is_active', true))
-                        ->preload()
-                        ->helperText('Pengampu (pembuat ujian) selalu bisa mengawasi.'),
-                    DateTimePicker::make('ends_at')->label('Batas akhir mutlak (opsional)')
-                        ->timezone(config('app.display_timezone'))->seconds(false)
-                        ->helperText('Waktu siswa tidak akan melewati jam ini, walau ada tambahan waktu.'),
+                        ->default(90)->required()->extraFieldWrapperAttributes(['style' => 'max-width: 160px']),
                 ]),
-            ])->maxWidth('4xl')->disabled(fn (?Exam $record) => static::locked($record)),
+            ])->disabled(fn (?Exam $record) => static::locked($record)),
         ]);
     }
 
@@ -51,5 +50,16 @@ class ExamForm
     public static function locked(?Exam $record): bool
     {
         return $record !== null && ! $record->status->questionsEditable();
+    }
+
+    /** Pengampu hanya boleh diganti admin, dan hanya ke akun pengajar/admin aktif. */
+    public static function applyOwner(Exam $exam, array $data): void
+    {
+        $id = $data['created_by'] ?? null;
+        if ($id && auth()->user()?->isAdmin()
+            && User::query()->whereKey($id)->where('is_active', true)
+                ->whereIn('role', [UserRole::Admin, UserRole::Pengajar])->exists()) {
+            $exam->created_by = (int) $id;
+        }
     }
 }

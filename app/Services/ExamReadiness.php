@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\QuestionStatus;
 use App\Enums\QuestionType;
 use App\Models\Exam;
+use App\Support\QuestionHtml;
 
 /**
  * "Cek kelengkapan" (G-06). "Buka lobi" hanya boleh kalau tidak ada masalah:
@@ -32,14 +33,14 @@ class ExamReadiness
         $n = 0;
         foreach ($questions as $q) {
             if ($q->type === QuestionType::Info) {
-                if (trim((string) $q->body) === '') {
+                if (! QuestionHtml::hasContent($q->body)) {
                     $problems[] = 'Blok info kosong';
                 }
 
                 continue;
             }
             $label = 'Soal '.(++$n);
-            if (trim((string) $q->body) === '') {
+            if (! QuestionHtml::hasContent($q->body)) {
                 $problems[] = "{$label} — belum ada teks soal";
             }
             if ($q->options->count() < 2) {

@@ -63,6 +63,18 @@ Konsekuensi: soal tidak dipakai ulang antar-ujian; fitur "Duplikat" ujian menyal
 **Status:** Diterima (2026-11-21)
 G-10 meminta PDF jawaban per siswa. Daripada menambah pustaka PDF di server (berat untuk shared hosting dan butuh font Arab terpasang), aplikasi menyediakan halaman siap cetak (satu siswa per halaman) dan guru memilih "Simpan sebagai PDF" di browser. Teks Arab tampil dengan font yang sama seperti di halaman ujian.
 
+### #14 — Langkah "1. Info" persis prototype G-04
+**Status:** Diterima (2026-11-21)
+Field: Mata pelajaran, Periode ujian (teks bebas, mis. "UTS", "Ujian Level 1" → `exams.exam_label`), Pengampu (`exams.created_by`; hanya admin yang bisa mengganti), Kelas peserta, Durasi. Judul dibentuk otomatis "Mapel — Periode ujian". Periode akademik (`period_id`, untuk rekap per periode) diisi otomatis dengan periode aktif. "Pengawas lain" pindah ke langkah 3. Batas akhir mutlak (`ends_at`) tetap ada di skema tetapi tidak ditampilkan.
+
+### #15 — Bobot soal ditampilkan ke siswa
+**Status:** Diterima (2026-11-21)
+Mengikuti prototype S-04 ("Pilihan ganda · bobot 2"). Bobot bukan rahasia dan membantu siswa membagi waktu. Mengubah GUIDE §5 aturan 6 dan SECURITY §4: respons soal ke siswa kini berisi `id`, `type`, `body`, `points`, dan opsi (`id`, `body`). Kunci jawaban dan pembahasan tetap tidak pernah dikirim.
+
+### #16 — Isi soal berformat (G-05: B · I · Gambar · Arab RTL)
+**Status:** Diterima (2026-11-21)
+`questions.body` adalah HTML yang disanitasi dengan allowlist (`App\Support\QuestionHtml`, memakai `symfony/html-sanitizer`) saat disimpan dan lagi saat ditampilkan. Diizinkan: `p[dir]`, `br`, `b/strong`, `i/em`, `img[src,alt]` dengan `src` hanya dari `/media/soal/{exam}/{nama acak}`. Setiap paragraf diberi `dir` eksplisit. Tempel dari Word dimasukkan sebagai teks biasa (Arab & harakat tetap). Gambar: PNG/JPG/WebP ≤ 2 MB, disimpan di disk privat, hanya diberikan kepada guru ber-MFA yang berhak atau perangkat siswa dengan sesi aktif. Halaman siswa memasang isi lewat kode (build CSP Alpine melarang `x-html`).
+
 ---
 
 ## Pertanyaan terbuka

@@ -12,6 +12,7 @@ export default defineConfig({
                 'resources/css/exam.css',
                 'resources/js/exam.js',
                 'resources/css/filament/guru/theme.css',
+                'resources/js/guru-editor.js',
             ],
             refresh: true,
         }),

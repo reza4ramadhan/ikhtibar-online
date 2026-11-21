@@ -10,6 +10,7 @@ use App\Models\Exam;
 use App\Models\Question;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\QuestionHtml;
 use Filament\Facades\Filament;
 use Illuminate\Http\UploadedFile;
 use Livewire\Livewire;
@@ -74,7 +75,7 @@ it('editor soal hanya baca setelah ujian dimulai', function () {
     $key = $page->get('selected');
     $page->set("questions.{$key}.body", 'Diubah')->call('saveDraft')->assertForbidden();
 
-    expect($this->exam->questions()->value('body'))->toBe('Asli');
+    expect(QuestionHtml::toPlainText($this->exam->questions()->value('body')))->toBe('Asli');
 });
 
 it('pengajar lain tidak bisa membuka editor soal', function () {

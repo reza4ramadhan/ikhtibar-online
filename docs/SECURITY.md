@@ -56,7 +56,8 @@ Di luar cakupan (sudah diterima): HP kedua, screenshot, kamera, split-screen And
   - `admin`: semua data, tetapi setiap perubahan nilai tercatat (§7).
 - Route model binding memakai scoping: sesi harus milik ujian di URL, dan `device_token` di request harus cocok dengan sesi itu.
 - Model memakai `$fillable` yang eksplisit. **Dilarang** `$guarded = []`. Kolom `role`, `score`, `status`, `is_correct`, `points_awarded`, dan `device_token_hash` tidak boleh di-mass-assign dari input user.
-- Respons ke mahasiswa memakai API Resource khusus (`StudentQuestionResource`) yang hanya memuat field yang diizinkan. Jangan pernah `return $model->toArray()` ke mahasiswa.
+- Respons ke mahasiswa memakai API Resource khusus (`StudentQuestionResource`) yang hanya memuat field yang diizinkan: `id`, `type`, `body`, `points`, dan opsi (`id`, `body`). Jangan pernah `return $model->toArray()` ke mahasiswa.
+- Gambar soal (`/media/soal/...`) disimpan di disk privat dan hanya diberikan kepada guru ber-MFA yang boleh melihat ujian itu atau perangkat siswa dengan sesi **aktif** ujian itu; selain itu 404.
 
 ## 5. Integritas ujian (tambahan dari docs/GUIDE.md §5)
 
@@ -99,7 +100,7 @@ Di luar cakupan (sudah diterima): HP kedua, screenshot, kamera, split-screen And
 ## 8. Validasi input dan output
 
 - **XSS**: Blade selalu memakai `{{ }}`. `{!! !!}` hanya boleh untuk HTML yang sudah disanitasi di server.
-  - Kalau isi soal memakai rich text, sanitasi saat **disimpan** dengan allowlist tag (misalnya `symfony/html-sanitizer`), lalu sanitasi lagi saat ditampilkan.
+  - Isi soal memakai rich text (DECISIONS #16): disanitasi saat **disimpan** (model `Question`) dengan allowlist `App\Support\QuestionHtml` (`symfony/html-sanitizer`), lalu disanitasi lagi saat ditampilkan.
 - **SQL injection**: hanya Eloquent atau Query Builder dengan binding. Dilarang menyisipkan variabel ke `DB::raw()` atau `whereRaw()` tanpa binding.
 - **CSRF**: proteksi bawaan Laravel tetap aktif. Request `fetch` dari halaman ujian menyertakan header `X-CSRF-TOKEN`.
 - **Upload PDF**: validasi `mimetypes:application/pdf` (berdasarkan isi file, bukan ekstensi), maksimal 20 MB, simpan dengan nama acak di disk privat, dan jangan pernah dieksekusi atau disajikan langsung.

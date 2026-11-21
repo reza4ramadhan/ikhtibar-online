@@ -47,7 +47,7 @@ class DemoSeeder extends Seeder
         $subject = Subject::create(['code' => 'FQH', 'name' => 'Fiqih Ibadah']);
 
         $exam = new Exam([
-            'title' => 'Fiqih Ibadah — UTS',
+            'exam_label' => 'UTS',
             'subject_id' => $subject->id,
             'cohort_id' => $cohort->id,
             'duration_minutes' => 30,
@@ -74,7 +74,7 @@ class DemoSeeder extends Seeder
 
         // Draf seperti prototype G-04–G-06: 3 soal lengkap, soal ke-4 belum ada teks dan kunci.
         $draft = new Exam([
-            'title' => 'Aqidah I — UTS',
+            'exam_label' => 'UTS',
             'subject_id' => Subject::create(['code' => 'AQD', 'name' => 'Aqidah I'])->id,
             'cohort_id' => $cohort->id,
             'duration_minutes' => 90,
@@ -119,7 +119,7 @@ class DemoSeeder extends Seeder
     private function closedExamWithResults(User $teacher, Cohort $cohort): void
     {
         $exam = new Exam([
-            'title' => 'Hadits — UTS',
+            'exam_label' => 'UTS',
             'subject_id' => Subject::create(['code' => 'HDT', 'name' => 'Hadits'])->id,
             'cohort_id' => $cohort->id,
             'duration_minutes' => 60,

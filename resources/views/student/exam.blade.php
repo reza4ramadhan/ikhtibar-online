@@ -46,7 +46,7 @@
             <div class="brand">
                 <div class="logo"><img src="{{ asset('images/logo-sekolah-dai.jpg') }}" alt="Logo Sekolah Dai"></div>
                 <div>
-                    <div class="meta-top">{{ $exam->title }} · {{ $session->student->displayName() }}</div>
+                    <div class="meta-top">{{ $exam->exam_label ?: $exam->title }} · {{ $session->student->displayName() }}</div>
                     <div class="meta-title">{{ $exam->subject->name }}</div>
                 </div>
             </div>
@@ -66,11 +66,9 @@
                             <span id="question-heading" x-text="currentHeading"></span>
                             <span x-text="currentTypeLabel"></span>
                         </div>
-                        <div class="question-body" :class="currentIsInfo ? 'info-block inset' : ''">
-                            <template x-for="(line, li) in currentLines" :key="li">
-                                <p class="question-line" :dir="textDir(line)" x-text="line"></p>
-                            </template>
-                        </div>
+                        {{-- Isi soal: HTML yang sudah disanitasi server (SECURITY §8). --}}
+                        {{-- Build CSP Alpine melarang x-html; isi dipasang oleh paintBody() di exam.js. --}}
+                        <div class="question-body" :class="currentIsInfo ? 'info-block inset' : ''" data-question-body x-init="paintBody"></div>
                         <div class="options" role="group" aria-labelledby="question-heading" x-show="!currentIsInfo">
                             <template x-for="(option, oi) in current.options" :key="option.id">
                                 <button type="button" class="option" :aria-pressed="isChosenAttr(option.id)" :disabled="currentReadOnly" @click="choose(option.id)">
@@ -129,7 +127,7 @@
             <div class="brand">
                 <div class="logo"><img src="{{ asset('images/logo-sekolah-dai.jpg') }}" alt="Logo Sekolah Dai"></div>
                 <div>
-                    <div class="meta-top">{{ $exam->title }} · {{ $session->student->displayName() }}</div>
+                    <div class="meta-top">{{ $exam->exam_label ?: $exam->title }} · {{ $session->student->displayName() }}</div>
                     <div class="meta-title">{{ $exam->subject->name }}</div>
                 </div>
             </div>

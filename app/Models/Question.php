@@ -6,6 +6,7 @@ use App\Enums\QuestionSource;
 use App\Enums\QuestionStatus;
 use App\Enums\QuestionType;
 use App\Exceptions\QuestionLockedException;
+use App\Support\QuestionHtml;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -47,6 +48,13 @@ class Question extends Model
         static::creating(function (Question $q) {
             if ($q->type === QuestionType::Info) {
                 $q->points = 0;
+            }
+        });
+
+        // SECURITY §8: isi soal selalu disanitasi saat disimpan, dari jalur mana pun.
+        static::saving(function (Question $q) {
+            if ($q->isDirty('body')) {
+                $q->body = QuestionHtml::sanitize($q->body);
             }
         });
 

@@ -27,7 +27,7 @@
                         @php($a = $answers->get($q->id))
                         <tr>
                             <td>{{ $n + 1 }}</td>
-                            <td dir="auto">{{ $q->body }}</td>
+                            <td class="sheet-question">{!! \App\Support\QuestionHtml::sanitize($q->body) !!}</td>
                             <td>{{ $query->optionLabel($q, $a?->question_option_id) ?? 'Tidak dijawab' }} {{ $a?->is_correct ? '✓' : '✕' }}</td>
                             <td>{{ $query->optionLabel($q, $q->correctOption()?->id) }}</td>
                             <td class="pts">{{ $fmt($a?->points_awarded !== null ? (float) $a->points_awarded : 0) }}/{{ $fmt((float) $q->points) }}@if ($a?->graded_by) ✎@endif</td>

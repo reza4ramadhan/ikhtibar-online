@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Exams\Pages;
 
 use App\Filament\Resources\Exams\ExamResource;
+use App\Filament\Resources\Exams\Schemas\ExamForm;
 use App\Models\Exam;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\CreateRecord;
@@ -22,8 +23,9 @@ class CreateExam extends CreateRecord
 
     protected function handleRecordCreation(array $data): Model
     {
-        $exam = new Exam(collect($data)->except(['supervisors'])->all());
+        $exam = new Exam(collect($data)->except(['supervisors', 'created_by'])->all());
         $exam->created_by = auth()->id();
+        ExamForm::applyOwner($exam, $data);
         $exam->save();
 
         return $exam;

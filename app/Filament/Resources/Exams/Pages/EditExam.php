@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Exams\Pages;
 use App\Enums\ExamStatus;
 use App\Filament\Resources\Exams\ExamResource;
 use App\Filament\Resources\Exams\Pages\Concerns\InteractsWithExamEditor;
+use App\Filament\Resources\Exams\Schemas\ExamForm;
 use App\Models\Exam;
 use App\Support\Audit;
 use Filament\Actions\Action;
@@ -34,7 +35,8 @@ class EditExam extends EditRecord
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
         /** @var Exam $record */
-        $record->fill(collect($data)->except(['supervisors'])->all());
+        $record->fill(collect($data)->except(['supervisors', 'created_by'])->all());
+        ExamForm::applyOwner($record, $data);
         $changed = array_keys($record->getDirty());
         $record->save();
 
