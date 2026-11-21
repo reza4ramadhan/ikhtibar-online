@@ -220,8 +220,8 @@ class ExamResults extends Page
 
     public function printAction(): Action
     {
-        return Action::make('print')->label('PDF jawaban per siswa')->color('gray')
-            ->tooltip('Membuka halaman cetak; pilih "Simpan sebagai PDF".')
+        return Action::make('print')->label('Unduh PDF jawaban per siswa')->color('gray')
+            ->tooltip('Membuka halaman siap cetak; pilih "Simpan sebagai PDF".')
             ->url(fn () => route('filament.guru.exams.answer-sheets', $this->exam()), shouldOpenInNewTab: true);
     }
 

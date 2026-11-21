@@ -656,3 +656,68 @@
 @media print {
     .no-print { display: none !important; }
 }
+
+/* ---------- G-02: filter di atas, tabel sebagai kartu ---------- */
+.fi-ta-ctn {
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0;
+    overflow: visible;
+}
+.fi-ta-header-ctn,
+.fi-ta-filters-above-content-ctn {
+    background: transparent;
+    border: 0;
+    padding: 0 0 24px;
+}
+.fi-ta-header-toolbar {
+    display: none;
+}
+.fi-ta-content-ctn {
+    background: var(--ik-surface);
+    border-radius: 24px 24px 0 0;
+    box-shadow: var(--ik-raised);
+    padding: 12px 24px 0;
+}
+.fi-ta-main > .fi-pagination {
+    background: var(--ik-surface);
+    border-radius: 0 0 24px 24px;
+    box-shadow: 6px 6px 14px #d6d2c6;
+    padding: 12px 24px 16px;
+    border: 0;
+}
+.fi-ta-content-ctn:last-child {
+    border-radius: 24px;
+    padding-bottom: 12px;
+}
+.ik-code,
+.ik-code * {
+    letter-spacing: 3px;
+}
+
+/* ---------- G-08: pil status, lonceng, tombol tomato-teks ---------- */
+.fi-btn.ik-danger-text,
+.ik-btn.ik-danger-text {
+    color: var(--ik-tomato-deep);
+}
+.ik-alert-chip {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: var(--ik-tomato-soft);
+    color: var(--ik-tomato-deep);
+    font-weight: 700;
+    font-size: 13px;
+}
+.ik-stat-sage { color: var(--ik-sage-ink); }
+.ik-stat-alert { color: var(--ik-tomato-deep); }
+.fi-ta-filters-above-content-ctn .fi-ta-filters {
+    max-width: 560px;
+}
+.fi-ta-table > thead,
+.fi-ta-table > thead > tr,
+.fi-ta-table > thead > tr > th {
+    background: transparent;
+}

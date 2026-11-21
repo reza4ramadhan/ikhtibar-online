@@ -9,8 +9,10 @@ use App\Models\Exam;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\TextInput;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,13 +26,13 @@ class ExamsTable
             // Catatan: Filament menyuntik parameter closure berdasarkan NAMA ($query, $record, $data, ...).
             ->modifyQueryUsing(fn (Builder $query) => $query->with(['subject:id,name', 'cohort:id,name']))
             ->columns([
-                TextColumn::make('title')->label('Judul')->searchable()->sortable()->weight('bold')
+                TextColumn::make('title')->label('Judul')->sortable()->weight('bold')
                     ->description(fn (Exam $r) => $r->status === ExamStatus::Ready
                         ? 'lobi terbuka · '.$r->sessions()->where('status', SessionStatus::Waiting)->count().' siswa menunggu'
                         : $r->subject?->name),
                 TextColumn::make('cohort.name')->label('Kelas'),
                 TextColumn::make('access_token')->label('Kode')->fontFamily('mono')->weight('bold')->copyable()
-                    ->searchable(),
+                    ->extraAttributes(['class' => 'ik-code']),
                 TextColumn::make('status')->label('Status')->badge()
                     ->formatStateUsing(fn (ExamStatus $state) => $state->label())
                     ->color(fn (ExamStatus $state) => match ($state) {
@@ -48,6 +50,13 @@ class ExamsTable
             ])
             ->defaultSort('updated_at', 'desc')
             ->filters([
+                Filter::make('q')
+                    ->schema([TextInput::make('q')->label('Cari ujian')->placeholder('Judul atau kode…')])
+                    ->query(fn (Builder $query, array $data) => filled($data['q'] ?? null)
+                        ? $query->where(fn (Builder $query) => $query
+                            ->where('title', 'like', '%'.str_replace(['%', '_'], ['\\%', '\\_'], $data['q']).'%')
+                            ->orWhere('access_token', strtoupper(trim($data['q']))))
+                        : $query),
                 SelectFilter::make('status')->label('Status')
                     ->options(collect(ExamStatus::cases())->mapWithKeys(fn ($s) => [$s->value => $s->label()]))
                     ->placeholder('Semua (kecuali arsip)')
@@ -55,19 +64,29 @@ class ExamsTable
                         ? $query->where('status', $data['value'])
                         : $query->where('status', '!=', ExamStatus::Archived)),
             ])
+            // G-02: "Cari ujian" dan "Status" di atas tabel (bukan pencarian di toolbar tabel).
             ->filtersLayout(FiltersLayout::AboveContent)
+            ->filtersFormColumns(['default' => 1, 'sm' => 2])
+            ->filtersFormWidth('2xl')
             ->deferFilters(false)
-            ->searchPlaceholder('Judul atau kode…')
+            // Tombol per status persis prototype: Dibuka → Monitor + ⋯, Ditutup → Hasil + ⋯,
+            // Siap → Edit + Lobi, Draf → Edit + ⋯. Menu ⋯: Edit, Monitor, Hasil, Duplikat, Arsipkan.
             ->recordActions([
-                ExamActions::monitor()->button(),
-                ExamActions::results()->button(),
-                EditAction::make()->label('Edit')->button()->color('gray')->icon(null),
+                EditAction::make('editInline')->label('Edit')->button()->color('gray')->icon(null)
+                    ->visible(fn (Exam $record) => in_array($record->status, [ExamStatus::Draft, ExamStatus::Ready], true)),
+                ExamActions::monitor()->button()
+                    ->visible(fn (Exam $record) => in_array($record->status, [ExamStatus::Ready, ExamStatus::Open], true)),
+                ExamActions::results()->button()
+                    ->visible(fn (Exam $record) => in_array($record->status, [ExamStatus::Closed, ExamStatus::Archived], true)),
                 ActionGroup::make([
-                    ExamActions::openLobby(),
-                    ExamActions::duplicate(),
-                    ExamActions::archive(),
-                    DeleteAction::make(),
-                ])->color('gray')->tooltip('Menu lain'),
+                    EditAction::make()->label('Edit')->icon(null),
+                    ExamActions::monitor()->icon(null),
+                    ExamActions::results()->icon(null),
+                    ExamActions::duplicate()->icon(null),
+                    ExamActions::archive()->icon(null),
+                    DeleteAction::make()->icon(null),
+                ])->color('gray')->tooltip('Menu lain')
+                    ->hidden(fn (Exam $record) => $record->status === ExamStatus::Ready),
             ]);
     }
 }

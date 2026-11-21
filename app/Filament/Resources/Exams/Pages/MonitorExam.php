@@ -18,9 +18,9 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
 use Filament\Support\Enums\Width;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\HtmlString;
 use InvalidArgumentException;
 
 /**
@@ -55,13 +55,17 @@ class MonitorExam extends Page
     public function getSubheading(): string|Htmlable|null
     {
         $e = $this->exam();
-
-        return implode(' · ', [
-            $e->status->label(),
+        $parts = array_filter([
             $e->cohort->name,
             $e->duration_minutes.' menit',
-            $e->status->acceptsEntry() ? ($e->entry_open ? 'pintu masuk terbuka' : 'pintu masuk ditutup') : null,
+            $e->status === ExamStatus::Open ? ($e->entry_open ? 'pintu masuk terbuka' : 'pintu masuk ditutup') : null,
         ]);
+        $status = $e->status === ExamStatus::Ready
+            ? '<span class="ik-pill ik-pill-ok">'.e($e->status->label()).'</span>'
+            : e($e->status->label());
+
+        // Lobi: status sebagai pil (G-08 Lobi); Dibuka: teks biasa (G-08 Monitoring).
+        return new HtmlString($status.' · '.e(implode(' · ', $parts)));
     }
 
     /** G-08 tidak menampilkan langkah editor. */
@@ -76,25 +80,39 @@ class MonitorExam extends Page
         return $this->getRecord();
     }
 
+    /** Tombol kepala persis prototype: Lobi = Edit soal · Kembalikan ke Draf · Mulai ujian; Dibuka = Tutup pintu masuk · Akhiri ujian. */
     protected function getHeaderActions(): array
     {
         return [
             Action::make('edit')->label('Edit soal')->color('gray')
                 ->visible(fn () => $this->exam()->status === ExamStatus::Ready && Gate::allows('update', $this->exam()))
-                ->url(fn () => ExamResource::getUrl('edit', ['record' => $this->exam()])),
+                ->url(fn () => ExamResource::getUrl('questions', ['record' => $this->exam()])),
             ExamActions::backToDraft()->record(fn () => $this->exam()),
-            ExamActions::toggleEntry()->record(fn () => $this->exam()),
-            ExamActions::regenerateToken()->record(fn () => $this->exam()),
-            ExamActions::results()->record(fn () => $this->exam()),
-            ExamActions::close()->record(fn () => $this->exam()),
-            ExamActions::start()->record(fn () => $this->exam()),
+            ExamActions::toggleEntry()->record(fn () => $this->exam())->icon(null)
+                ->visible(fn () => $this->exam()->status === ExamStatus::Open && Gate::allows('supervise', $this->exam())),
+            ExamActions::close()->record(fn () => $this->exam())->color('gray')->icon(null)
+                ->extraAttributes(['class' => 'ik-danger-text'])
+                ->successRedirectUrl(fn () => ExamResource::getUrl('results', ['record' => $this->exam()])),
+            ExamActions::start()->record(fn () => $this->exam())->icon(null),
         ];
+    }
+
+    /** "Buat kode baru" ada di kartu kode ujian (tidak di kepala halaman). */
+    public function regenerateTokenAction(): Action
+    {
+        return ExamActions::regenerateToken()->record(fn () => $this->exam())->icon(null)->link()->size('sm');
+    }
+
+    public function addTenAction(): Action
+    {
+        return Action::make('addTen')->label('+10 menit')
+            ->action(fn (array $arguments) => $this->onSession($arguments, fn (ExamSession $s) => app(ExamLifecycle::class)->addExtraMinutes($s, 10), 'Waktu ditambah 10 menit'));
     }
 
     /** Kode ujian besar untuk proyektor. */
     public function projectorAction(): Action
     {
-        return Action::make('projector')->label('Tampilkan besar (proyektor)')->icon(Heroicon::OutlinedTv)->color('gray')
+        return Action::make('projector')->label('Tampilkan besar (proyektor)')->color('gray')
             ->modalHeading('Kode ujian')
             ->modalWidth(Width::FiveExtraLarge)
             ->modalContent(fn () => view('filament.exams.projector', ['exam' => $this->exam()->refresh()]))
@@ -140,6 +158,13 @@ class MonitorExam extends Page
         }
     }
 
+    private function duration(float|int $seconds): string
+    {
+        $seconds = (int) max(0, $seconds);
+
+        return intdiv($seconds, 60).':'.str_pad((string) ($seconds % 60), 2, '0', STR_PAD_LEFT);
+    }
+
     protected function getViewData(): array
     {
         $exam = $this->exam()->refresh();
@@ -165,7 +190,10 @@ class MonitorExam extends Page
                 'roll' => $st->roll_number,
                 'name' => $st->name,
                 'status' => $status,
-                'status_label' => $status?->label() ?? 'Belum masuk',
+                'status_label' => match (true) {
+                    $status === SessionStatus::Locked && $s->locked_at !== null => 'Terkunci · '.$this->duration($s->locked_at->diffInSeconds($now)),
+                    default => $status?->label() ?? 'Belum masuk',
+                },
                 'needs_action' => $status === SessionStatus::Locked,
                 'answered' => $s?->answered_count,
                 'lock_count' => $s?->lock_count ?? 0,
@@ -183,6 +211,7 @@ class MonitorExam extends Page
         return [
             'exam' => $exam,
             'rows' => $rows,
+            'needsAction' => $rows->where('needs_action', true)->count(),
             'scoredCount' => $exam->questions()->where('type', '!=', QuestionType::Info)->count(),
             'stats' => [
                 'Belum masuk' => $count(null),

@@ -82,7 +82,7 @@
                         <p class="muted small" x-show="currentReadOnly">Soal ini sudah ditutup karena Anda sudah pindah soal.</p>
                         <div class="question-nav">
                             <button type="button" class="btn" :disabled="atStart" @click="prev">← Sebelumnya</button>
-                            <button type="button" class="btn" :class="currentFlagged ? 'flagged' : ''" x-show="!currentIsInfo" :aria-pressed="currentFlaggedAttr" @click="toggleFlag">Tandai ragu-ragu</button>
+                            <button type="button" class="btn flag-btn" :class="currentFlagged ? 'flagged' : ''" x-show="!currentIsInfo" :aria-pressed="currentFlaggedAttr" @click="toggleFlag">Tandai ragu-ragu</button>
                             <button type="button" class="btn" :disabled="atEnd" @click="next">Berikutnya →</button>
                         </div>
                     </div>
@@ -125,13 +125,24 @@
 
     {{-- Terkunci (Fase 2 menambah alasan dan permintaan buka) --}}
     <div class="overlay overlay-solid" x-show="view === 'locked'" x-cloak role="alertdialog" aria-modal="true" aria-labelledby="lock-title">
+        <header class="exam-header">
+            <div class="brand">
+                <div class="logo"><img src="{{ asset('images/logo-sekolah-dai.jpg') }}" alt="Logo Sekolah Dai"></div>
+                <div>
+                    <div class="meta-top">{{ $exam->title }} · {{ $session->student->displayName() }}</div>
+                    <div class="meta-title">{{ $exam->subject->name }}</div>
+                </div>
+            </div>
+        </header>
+        <div class="overlay-center">
         <div class="card card-narrow raised text-center">
             <div class="lock-icon" aria-hidden="true">
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
             </div>
             <h1 id="lock-title">Ujian terkunci</h1>
-            <p class="muted">Soal disembunyikan sampai pengawas membuka kunci. Waktu tetap berjalan.</p>
-            <p class="small">Jawaban Anda aman. Tunggu pengawas di ruangan.</p>
+            <p class="muted">Anda keluar dari layar ujian. Soal disembunyikan sampai pengawas membuka kunci. Waktu tetap berjalan.</p>
+            <p class="small">Jawaban Anda aman. Tombol Kumpulkan tidak tersedia selama terkunci.</p>
+        </div>
         </div>
     </div>
 
