@@ -4,7 +4,9 @@ Aplikasi ujian online untuk Sekolah Dai, terinspirasi exam.net. Tujuannya menyel
 
 ## Status
 
-Tahap dokumentasi. Kode aplikasi (Laravel) belum dibuat.
+Fase 1 sedang dikerjakan. Sudah ada: Laravel 13 + Pest, migrasi dan model Fase 1, `ExamClock` (rumus waktu), `ExamLifecycle` (masuk dengan kode + pilih nama, lobi, mulai serentak, kumpul/kumpul otomatis), `ScoringService`, dan test-nya. Belum: panel Filament untuk guru, halaman ujian siswa (Blade + Alpine), dan ekspor Excel.
+
+Desain layar: [canvas](https://claude.ai/artifact/BKSuFgxWoro9LkBo5NJAiv) · Design system: [Ikhtibar](https://claude.ai/artifact/1AFtpbPdvEskRRkbzu4hvq)
 
 ## Struktur
 
@@ -18,11 +20,15 @@ docs/
   DECISIONS.md       ← catatan keputusan + pertanyaan terbuka
 ```
 
-## Memulai dengan Claude Code
+## Menjalankan di lokal
 
-Folder ini **sudah tidak kosong**, sehingga `composer create-project laravel/laravel .` akan gagal. Pasang Laravel di folder sementara lalu pindahkan isinya. Perintah pertama yang disarankan untuk Claude Code:
-
-> Baca CLAUDE.md dan docs/SCHEMA.md. Pasang Laravel 13 di folder sementara `_laravel`, pindahkan seluruh isinya (termasuk file tersembunyi) ke root repo tanpa menimpa CLAUDE.md, README.md, dan docs/, gabungkan .gitignore, lalu hapus `_laravel`. Setelah itu kerjakan Fase 1 saja, mulai dari migrasi dan model. Jangan lanjut ke Fase 2.
+```bash
+composer install
+cp .env.example .env        # lokal boleh DB_CONNECTION=sqlite
+php artisan key:generate
+php artisan migrate
+./vendor/bin/pest
+```
 
 ## Prasyarat lokal
 

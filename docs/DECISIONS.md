@@ -44,6 +44,21 @@ PDF dikirim langsung ke model (bukan diekstrak teksnya dulu) karena teks Arab se
 **Status:** Diterima
 Deploy ke subdomain di akun yang sama dengan simtad.or.id. Database dan user database terpisah. **Paket berakhir 2026-12-05 — perpanjang sebelum itu.**
 
+### #10 — Siswa masuk dengan kode ujian + pilih nama, tanpa akun
+**Status:** Diterima (2026-11-21)
+Mengikuti desain (S-01, S-02). Siswa tidak punya akun atau password: memasukkan kode ujian 6 karakter, lalu memilih namanya dari daftar kelas. Identitas sesi diikat ke `device_token` (perangkat). Siswa disimpan di tabel `students` terpisah dari `users`; `users` hanya untuk admin dan pengajar, yang login dengan email.
+Alasan: ujian selalu tatap muka dan diawasi, dan mengelola password ±40 siswa per angkatan lebih merepotkan daripada risikonya.
+Risiko yang diterima: siswa bisa memilih nama temannya. Kontrolnya: nama yang sudah dipakai tidak bisa dipilih lagi, pengawas melihat daftar siswa di lobi beserta jam masuknya, dan pindah perangkat butuh izin pengawas (Fase 2). Pengawas bisa me-reset sesi.
+
+### #11 — Lobi dan mulai serentak
+**Status:** Diterima (2026-11-21)
+Mengikuti desain (G-08 Lobi, S-03). Status ujian `ready` membuka lobi; siswa yang masuk menunggu (`waiting`). Pengawas menekan "Mulai ujian", lalu waktu berjalan serentak: `deadline_at = min(exams.ends_at, exams.started_at + duration + extra_minutes)`. Siswa yang terlambat mendapat sisa waktu. Menggantikan rumus per siswa di `docs/GUIDE.md` §5 versi awal.
+
+### #12 — Soal milik ujian, bukan bank soal per mata pelajaran
+**Status:** Diterima (2026-11-21)
+Mengikuti desain (G-05). Soal ditulis di dalam editor ujian (`questions.exam_id`) dengan tipe `mcq`, `true_false`, dan `info` (blok petunjuk). Bobot ada di `questions.points`; pivot `exam_questions` dihapus. Pengajar juga mengelola kelas dan daftar siswa (G-03).
+Konsekuensi: soal tidak dipakai ulang antar-ujian; fitur "Duplikat" ujian menyalin soalnya. Larangan mengedit soal setelah ujian `open` tetap berlaku.
+
 ---
 
 ## Pertanyaan terbuka
@@ -57,3 +72,5 @@ Deploy ke subdomain di akun yang sama dengan simtad.or.id. Database dan user dat
 - [ ] Kontak pelaporan celah keamanan (`docs/SECURITY.md` §18).
 - [ ] Perangkat mahasiswa: HP, laptop, atau campuran?
 - [ ] Ada soal esai di ujian-ujian awal?
+- [ ] "Peserta uji coba" di G-10: siapa yang dihitung sebagai peserta uji coba (mis. akun pengajar)?
+- [ ] Setelan "Tampilan" di G-06: perlu mode selain satu soal per layar?

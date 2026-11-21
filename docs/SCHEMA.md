@@ -2,41 +2,61 @@
 
 MySQL, `utf8mb4_unicode_ci`. Semua tabel memakai `id` (bigint unsigned), `created_at`, dan `updated_at`, kecuali disebut lain. Timestamp disimpan dalam UTC.
 
+Kolom **Fase** menunjukkan kapan tabel dimigrasikan. Tabel fase berikutnya sudah dirancang di sini, tapi baru dibuat saat fasenya dikerjakan.
+
 ## Diagram relasi (ringkas)
 
 ```
-cohorts 1─* users (mahasiswa)
-subjects 1─* questions 1─* question_options
-subjects 1─* exams *─1 periods
-cohorts 1─* exams
-exams *─* questions        (exam_questions)
+cohorts 1─* students
+cohorts 1─* exams *─1 subjects
+periods 1─* exams
+exams 1─* questions 1─* question_options
 exams *─* users            (exam_supervisors, pengajar)
-exams 1─* exam_sessions *─1 users (mahasiswa)
+exams 1─* exam_sessions *─1 students
 exam_sessions 1─* answers *─1 questions
-exam_sessions 1─* lock_events
-import_batches 1─* questions (draft dari AI)
+exam_sessions 1─* lock_events        (Fase 2)
+exam_sessions 1─* device_requests    (Fase 2)
+import_batches 1─* questions         (Fase 3, draft dari AI)
 ```
 
-## Master data
+Lihat `docs/DECISIONS.md` #10–#12 untuk alasan model ini (siswa tanpa akun, lobi dengan mulai serentak, soal milik ujian).
 
-### users
+## Pengguna dan master data (Fase 1)
+
+### users (hanya admin dan pengajar)
 | Kolom | Tipe | Catatan |
 |---|---|---|
 | name | string | |
-| username | string, unique | Nomor induk untuk mahasiswa |
-| email | string, nullable, unique | |
+| email | string, unique | Dipakai untuk login (G-01) |
 | password | string | |
-| role | enum `admin`,`pengajar`,`mahasiswa` | index |
-| cohort_id | FK cohorts, nullable | Wajib diisi untuk mahasiswa |
+| role | enum `admin`,`pengajar` | index |
 | is_active | boolean, default true | |
+| last_login_at | timestamp, nullable | |
 
-### cohorts (angkatan / kelas)
+Kolom MFA mengikuti kebutuhan fitur MFA Filament/paket 2FA yang dipilih.
+
+### cohorts (kelas / angkatan)
 | Kolom | Tipe | Catatan |
 |---|---|---|
-| name | string | contoh: "Kelas Pusat XXIII" |
-| academic_year | string | contoh: "2025-2026" |
+| name | string | contoh: "Kelas 12-A" |
+| academic_year | string, nullable | contoh: "2025-2026" |
+| created_by | FK users, nullable | |
 
-### subjects (mata kuliah)
+Dikelola oleh pengajar dan admin (G-03).
+
+### students (siswa / mahasiswa; tanpa akun dan password)
+| Kolom | Tipe | Catatan |
+|---|---|---|
+| cohort_id | FK cohorts, restrict | |
+| roll_number | smallint unsigned | Nomor absen |
+| name | string | |
+| student_number | string, nullable, unique | Nomor induk, untuk ekspor SIATA |
+| is_active | boolean, default true | Hanya siswa aktif yang muncul di daftar "Pilih nama" |
+| | unique(cohort_id, roll_number) | |
+
+Impor dari Excel (G-03) menolak seluruh file kalau ada baris tidak valid, termasuk nomor absen ganda.
+
+### subjects (mata pelajaran / mata kuliah)
 | Kolom | Tipe | Catatan |
 |---|---|---|
 | code | string, unique, nullable | |
@@ -47,129 +67,147 @@ import_batches 1─* questions (draft dari AI)
 |---|---|---|
 | name | string | contoh: "KALDIK Periode 4" |
 | academic_year | string | |
-| is_active | boolean | |
+| is_active | boolean, default false | |
 
-## Bank soal
+## Ujian dan soal (Fase 1)
 
-### questions
+### exams
 | Kolom | Tipe | Catatan |
 |---|---|---|
-| subject_id | FK subjects | index |
-| type | enum `mcq`,`essay` | |
-| body | longText | Bisa berisi teks Arab |
-| explanation | text, nullable | Pembahasan (tidak dikirim ke mahasiswa saat ujian) |
-| status | enum `draft`,`approved`,`archived` | Hanya `approved` yang bisa dimasukkan ke ujian |
-| source | enum `manual`,`ai_import` | |
-| import_batch_id | FK import_batches, nullable | |
+| title | string | contoh: "Aqidah I — UTS" |
+| subject_id | FK subjects | |
+| period_id | FK periods, nullable | Untuk rekap per periode |
+| cohort_id | FK cohorts | Peserta = siswa aktif di kelas ini |
+| created_by | FK users | Pengampu |
+| duration_minutes | smallint unsigned | |
+| access_token | string(6), unique | Kode ujian yang diumumkan pengawas; bisa dibuat ulang |
+| status | enum `draft`,`ready`,`open`,`closed`,`archived` | index. `ready` = lobi terbuka (G-08 Lobi) |
+| entry_open | boolean, default true | "Pintu masuk"; kalau false, siswa baru tidak bisa bergabung |
+| started_at | timestamp, nullable | Saat pengawas menekan "Mulai ujian"; waktu berjalan serentak dari sini |
+| ends_at | timestamp, nullable | Batas akhir mutlak opsional |
+| closed_at | timestamp, nullable | |
+| shuffle_questions | boolean, default true | |
+| shuffle_options | boolean, default true | Tidak berlaku untuk `true_false` |
+| lock_answered_questions | boolean, default false | "Tutup soal yang sudah dijawab" saat siswa pindah soal |
+| lock_enabled | boolean, default true | Pemicu kunci layar (Fase 2) |
+| result_visibility | enum `none`,`score`, default `none` | Apa yang dilihat siswa setelah hasil dirilis |
+| results_released_at | timestamp, nullable | "Rilis hasil ke siswa" (G-10) |
+
+Alur status: `draft → ready → open → closed → archived`. `ready → draft` boleh ("Kembalikan ke Draf"). `closed → open` ("Buka ulang ujian") hanya admin/pengampu dan tercatat di audit log.
+
+### exam_supervisors (pivot)
+| Kolom | Tipe | Catatan |
+|---|---|---|
+| exam_id | FK exams, cascade | |
+| user_id | FK users (pengajar) | |
+| | unique(exam_id, user_id) | |
+
+### questions (milik satu ujian)
+| Kolom | Tipe | Catatan |
+|---|---|---|
+| exam_id | FK exams, cascade | index(exam_id, sort_order) |
+| type | enum `mcq`,`true_false`,`info` | `info` = blok petunjuk, tidak dinilai |
+| body | longText | Bisa berisi teks Arab; HTML disanitasi saat disimpan |
+| explanation | text, nullable | Pembahasan (tidak pernah dikirim ke siswa selama ujian) |
+| points | decimal(5,2), default 1 | Bobot. `info` selalu 0 |
+| sort_order | smallint unsigned | |
+| status | enum `draft`,`approved`, default `approved` | Soal AI masuk sebagai `draft`; ujian tidak bisa `ready` selama ada draft |
+| source | enum `manual`,`ai_import`, default `manual` | |
+| import_batch_id | bigint, nullable | FK ke `import_batches` ditambahkan di Fase 3 |
 | ai_confidence | decimal(3,2), nullable | |
 | created_by | FK users | |
 | approved_by | FK users, nullable | |
 | approved_at | timestamp, nullable | |
 
-Aturan: soal yang terhubung ke ujian berstatus `open`/`closed` tidak boleh diedit (ditegakkan di Policy dan model).
+Aturan: soal ujian berstatus `open`/`closed`/`archived` tidak boleh diedit (ditegakkan di Policy dan model). Selama `draft`/`ready` soal masih bisa diedit. Koreksi kunci setelah ujian ditutup ("Perbaiki kunci", G-10) adalah aksi terpisah yang menghitung ulang skor dan tercatat di audit log.
 
 ### question_options
 | Kolom | Tipe | Catatan |
 |---|---|---|
 | question_id | FK questions, cascade | index |
 | body | text | |
-| is_correct | boolean | **Tidak pernah diserialisasi ke mahasiswa** (`$hidden`) |
-| sort_order | tinyint | |
+| is_correct | boolean | **Tidak pernah diserialisasi ke siswa** (`$hidden`) |
+| sort_order | tinyint unsigned | |
 
-Validasi: soal `mcq` harus punya minimal 2 opsi dan tepat 1 opsi benar.
+Validasi kelengkapan (G-06 "Cek kelengkapan"): soal `mcq` punya teks, minimal 2 opsi, tepat 1 opsi benar, poin > 0. Soal `true_false` punya tepat 2 opsi ("Benar", "Salah") dan tepat 1 benar. Soal `info` tanpa opsi.
 
-## Ujian
-
-### exams
-| Kolom | Tipe | Catatan |
-|---|---|---|
-| title | string | |
-| subject_id | FK subjects | |
-| period_id | FK periods | |
-| cohort_id | FK cohorts | Peserta = mahasiswa aktif di angkatan ini |
-| starts_at | timestamp | Awal jendela ujian |
-| ends_at | timestamp | Batas akhir mutlak |
-| duration_minutes | smallint | |
-| access_token | string(6) | Diumumkan pengawas; bisa dibuat ulang |
-| shuffle_questions | boolean, default true | |
-| shuffle_options | boolean, default true | |
-| show_score_to_student | boolean, default false | |
-| lock_enabled | boolean, default true | |
-| status | enum `draft`,`scheduled`,`open`,`closed` | |
-| created_by | FK users | |
-
-### exam_questions (pivot)
-| Kolom | Tipe | Catatan |
-|---|---|---|
-| exam_id | FK exams, cascade | |
-| question_id | FK questions, restrict | |
-| points | decimal(5,2), default 1 | |
-| sort_order | smallint | |
-| | unique(exam_id, question_id) | |
-
-### exam_supervisors (pivot)
-| Kolom | Tipe | Catatan |
-|---|---|---|
-| exam_id | FK exams | |
-| user_id | FK users (pengajar) | |
-| | unique(exam_id, user_id) | |
-
-## Sesi ujian
+## Sesi ujian (Fase 1)
 
 ### exam_sessions
 | Kolom | Tipe | Catatan |
 |---|---|---|
 | exam_id | FK exams | |
-| user_id | FK users (mahasiswa) | |
-| status | enum `active`,`locked`,`submitted`,`expired` | index(exam_id, status) |
-| started_at | timestamp | |
-| deadline_at | timestamp | Dihitung ulang saat `extra_minutes` berubah |
-| extra_minutes | smallint, default 0 | |
+| student_id | FK students | |
+| status | enum `waiting`,`active`,`locked`,`submitted`,`expired` | index(exam_id, status). `waiting` = di lobi |
+| joined_at | timestamp | Saat siswa memilih nama |
+| started_at | timestamp, nullable | Saat sesi menjadi `active` |
+| deadline_at | timestamp, nullable | Dihitung server, lihat rumus di bawah |
+| extra_minutes | smallint unsigned, default 0 | |
 | submitted_at | timestamp, nullable | |
-| submit_type | enum `manual`,`auto`, nullable | |
+| submit_type | enum `manual`,`auto`,`forced`, nullable | `forced` = "Paksa kumpul" / "Akhiri ujian" |
 | locked_at | timestamp, nullable | |
-| lock_count | smallint, default 0 | Denormalisasi untuk monitoring cepat |
-| device_token | string(64) | Simpan hash-nya, bukan token mentah |
+| lock_count | smallint unsigned, default 0 | Denormalisasi untuk monitoring cepat |
+| device_token_hash | char(64) | SHA-256 dari token perangkat; token mentah tidak disimpan |
 | last_seen_at | timestamp, nullable | |
 | ip_address | string(45), nullable | |
 | user_agent | string, nullable | |
-| layout | json | `{ "questions": [id...], "options": { "qid": [optId...] } }` |
+| layout | json, nullable | Dibuat saat sesi `active`: `{ "questions": [id...], "options": { "qid": [optId...] } }` |
 | score | decimal(5,2), nullable | 0–100 |
-| grading_status | enum `pending`,`auto_graded`,`final` | |
-| | unique(exam_id, user_id) | Satu sesi per mahasiswa per ujian |
+| grading_status | enum `pending`,`auto_graded`,`final`, default `pending` | |
+| | unique(exam_id, student_id) | Satu sesi per siswa per ujian |
+
+Rumus waktu: `deadline_at = min(exams.ends_at, exams.started_at + duration_minutes + extra_minutes)`. Siswa yang bergabung terlambat mendapat sisa waktu yang sama dengan teman-temannya.
 
 ### answers
 | Kolom | Tipe | Catatan |
 |---|---|---|
 | exam_session_id | FK exam_sessions, cascade | |
 | question_id | FK questions | |
-| question_option_id | FK question_options, nullable | Untuk `mcq` |
-| essay_text | longText, nullable | Untuk `essay` |
+| question_option_id | FK question_options, nullable | |
+| essay_text | longText, nullable | Fase 4 |
+| is_flagged | boolean, default false | "Tandai ragu-ragu" |
 | is_correct | boolean, nullable | Diisi saat penilaian |
 | points_awarded | decimal(5,2), nullable | |
-| graded_by | FK users, nullable | Untuk esai |
+| graded_by | FK users, nullable | Untuk esai / perbaikan nilai |
 | client_saved_at | timestamp, nullable | Waktu di perangkat, untuk debugging sinkronisasi |
 | | unique(exam_session_id, question_id) | Upsert idempoten |
+
+## Integritas (Fase 2)
 
 ### lock_events
 | Kolom | Tipe | Catatan |
 |---|---|---|
-| exam_session_id | FK exam_sessions | index |
+| exam_session_id | FK exam_sessions | index(exam_session_id, unlocked_at) |
 | reason | enum `tab_hidden`,`window_blur`,`fullscreen_exit`,`page_hide`,`second_device`,`manual` | |
 | locked_at | timestamp | Waktu server |
+| student_note | string, nullable | Alasan yang ditulis siswa di layar terkunci (S-05) |
 | client_meta | json, nullable | User agent, waktu klien |
 | unlocked_by | FK users, nullable | |
 | unlocked_at | timestamp, nullable | |
+| extra_minutes_granted | smallint unsigned, nullable | "+5 menit" saat membuka |
 | note | string, nullable | Catatan pengawas |
 
-Tanpa `updated_at` yang berarti; data audit, jangan dihapus.
+Data audit, jangan dihapus.
 
-## Impor AI
+### device_requests
+Permintaan pindah perangkat: siswa memilih nama yang sudah dipakai di perangkat lain (S-02), lalu pengawas memilih "Izinkan" atau "Tolak" (G-08).
+
+| Kolom | Tipe | Catatan |
+|---|---|---|
+| exam_session_id | FK exam_sessions | |
+| device_token_hash | char(64) | Token perangkat baru (hash) |
+| status | enum `pending`,`approved`,`rejected` | |
+| decided_by | FK users, nullable | |
+| decided_at | timestamp, nullable | |
+| ip_address | string(45), nullable | |
+| user_agent | string, nullable | |
+
+## Impor AI (Fase 3)
 
 ### import_batches
 | Kolom | Tipe | Catatan |
 |---|---|---|
-| subject_id | FK subjects | |
+| exam_id | FK exams | Soal hasil impor masuk ke ujian ini sebagai `draft` |
 | uploaded_by | FK users | |
 | file_path | string | Disimpan di disk `local` (bukan public) |
 | original_name | string | |
@@ -185,14 +223,6 @@ Tanpa `updated_at` yang berarti; data audit, jangan dihapus.
 ### activity_log
 Dibuat oleh paket `spatie/laravel-activitylog` (lihat `docs/SECURITY.md` §7). Mencatat perubahan nilai, pengaturan ujian, soal, peran user, buka kunci, dan ekspor. Tabel ini tidak bisa diubah atau dihapus dari aplikasi.
 
-Kolom tambahan di `users` untuk keamanan:
-| Kolom | Tipe | Catatan |
-|---|---|---|
-| must_change_password | boolean, default true | Untuk password awal mahasiswa |
-| last_login_at | timestamp, nullable | |
-
-Kolom MFA mengikuti kebutuhan fitur MFA Filament/paket 2FA yang dipilih.
-
 ## Tabel bawaan Laravel yang dipakai
 
 `sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `password_reset_tokens`. Semuanya driver `database`, karena tidak ada Redis.
@@ -200,5 +230,7 @@ Kolom MFA mengikuti kebutuhan fitur MFA Filament/paket 2FA yang dipilih.
 ## Index penting untuk polling
 
 - `exam_sessions (exam_id, status)`: halaman monitoring pengawas.
-- `exam_sessions (id, status)`: cek status oleh mahasiswa yang terkunci (sudah tercakup PK).
+- `exam_sessions (id, status)`: cek status oleh siswa di lobi/terkunci (sudah tercakup PK).
+- `exam_sessions (status, deadline_at)`: scheduler kumpul otomatis tiap menit.
+- `exams (access_token)`: masuk dengan kode (unique).
 - `lock_events (exam_session_id, unlocked_at)`: kunci aktif per sesi.

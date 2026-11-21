@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\GradingStatus;
+use App\Enums\SessionStatus;
+use App\Enums\SubmitType;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * Status, waktu, skor, dan token perangkat hanya diubah oleh service
+ * (ExamLifecycle, ScoringService), tidak pernah lewat mass assignment.
+ */
+#[Fillable(['ip_address', 'user_agent'])]
+#[Hidden(['device_token_hash', 'layout'])]
+class ExamSession extends Model
+{
+    use HasFactory;
+
+    protected $attributes = [
+        'status' => 'waiting',
+        'extra_minutes' => 0,
+        'lock_count' => 0,
+        'grading_status' => 'pending',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'status' => SessionStatus::class,
+            'submit_type' => SubmitType::class,
+            'grading_status' => GradingStatus::class,
+            'joined_at' => 'immutable_datetime',
+            'started_at' => 'immutable_datetime',
+            'deadline_at' => 'immutable_datetime',
+            'submitted_at' => 'immutable_datetime',
+            'locked_at' => 'immutable_datetime',
+            'last_seen_at' => 'immutable_datetime',
+            'extra_minutes' => 'integer',
+            'lock_count' => 'integer',
+            'layout' => 'array',
+            'score' => 'decimal:2',
+        ];
+    }
+
+    public function exam(): BelongsTo
+    {
+        return $this->belongsTo(Exam::class);
+    }
+
+    public function student(): BelongsTo
+    {
+        return $this->belongsTo(Student::class);
+    }
+
+    public function answers(): HasMany
+    {
+        return $this->hasMany(Answer::class);
+    }
+
+    /** Membandingkan token mentah dari cookie dengan hash tersimpan (SECURITY §5). */
+    public function hasDeviceToken(?string $rawToken): bool
+    {
+        return $rawToken !== null
+            && $rawToken !== ''
+            && hash_equals($this->device_token_hash, hash('sha256', $rawToken));
+    }
+
+    /** @return list<int> */
+    public function layoutQuestionIds(): array
+    {
+        return array_map('intval', $this->layout['questions'] ?? []);
+    }
+}

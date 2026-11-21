@@ -1,5 +1,11 @@
 <?php
 
+use App\Enums\ExamStatus;
+use App\Models\Exam;
+use App\Models\ExamSession;
+use App\Models\Question;
+use App\Models\Student;
+use App\Services\ExamLifecycle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -15,7 +21,7 @@ use Tests\TestCase;
 */
 
 pest()->extend(TestCase::class)
- // ->use(RefreshDatabase::class)
+    ->use(RefreshDatabase::class)
     ->in('Feature');
 
 /*
@@ -29,10 +35,6 @@ pest()->extend(TestCase::class)
 |
 */
 
-expect()->extend('toBeOne', function () {
-    return $this->toBe(1);
-});
-
 /*
 |--------------------------------------------------------------------------
 | Functions
@@ -44,7 +46,38 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/** Ujian di lobi (ready) dengan satu siswa aktif di kelasnya. */
+function readyExamWithStudent(array $examAttrs = []): array
 {
-    // ..
+    $exam = Exam::factory()->ready()->create($examAttrs);
+    $student = Student::factory()->create(['cohort_id' => $exam->cohort_id]);
+
+    return [$exam, $student];
+}
+
+/**
+ * Sesi aktif untuk ujian $exam. Soal harus sudah dibuat sebelum dipanggil,
+ * karena layout dibuat saat sesi menjadi aktif.
+ *
+ * @return array{0: ExamSession, 1: string}
+ */
+function startedSession(Exam $exam): array
+{
+    $student = Student::factory()->create(['cohort_id' => $exam->cohort_id]);
+    $lifecycle = app(ExamLifecycle::class);
+    [$session, $token] = $lifecycle->join($exam, $student);
+    if ($exam->fresh()->status === ExamStatus::Ready) {
+        $lifecycle->start($exam);
+    }
+
+    return [$session->fresh(), $token];
+}
+
+function answer(ExamSession $session, Question $q, ?int $optionIndex): void
+{
+    $a = $session->answers()->make([
+        'question_option_id' => $optionIndex === null ? null : $q->options[$optionIndex]->id,
+    ]);
+    $a->question()->associate($q);
+    $a->save();
 }

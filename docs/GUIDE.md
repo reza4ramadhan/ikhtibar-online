@@ -6,6 +6,10 @@ Fitur anti-curang (kunci layar) itu penting, tapi tujuan utamanya tetap nilai ce
 
 Baca juga: `docs/SCHEMA.md` (skema database), `docs/SECURITY.md` (panduan keamanan, **wajib** dipatuhi), dan `docs/DECISIONS.md` (catatan keputusan).
 
+Desain layar dan design system (acuan tampilan; kode layar G-xx/S-xx di dokumen ini merujuk ke sana):
+- Canvas layar guru dan siswa: https://claude.ai/artifact/BKSuFgxWoro9LkBo5NJAiv
+- Design system "Ikhtibar" (warna, tipografi, komponen neumorphism): https://claude.ai/artifact/1AFtpbPdvEskRRkbzu4hvq
+
 ---
 
 ## 1. Konteks pengguna
@@ -13,9 +17,9 @@ Baca juga: `docs/SCHEMA.md` (skema database), `docs/SECURITY.md` (panduan keaman
 - Skala kecil: ±40 mahasiswa per angkatan, ±15 mata kuliah per periode.
 - Ujian **selalu tatap muka** di ruangan, diawasi pengawas. Mahasiswa memakai perangkat masing-masing (HP/laptop).
 - Peran:
-  - `admin`: bagian akademik. Mengelola master data, user, ujian, dan ekspor nilai.
-  - `pengajar`: membuat soal, menjadwalkan ujian, mengawasi, membuka kunci, mengoreksi esai.
-  - `mahasiswa`: hanya mengerjakan ujian.
+  - `admin`: bagian akademik. Mengelola user pengajar, mata pelajaran, periode, semua ujian, dan ekspor nilai.
+  - `pengajar`: mengelola kelas dan daftar siswa (G-03), membuat ujian beserta soalnya (G-04–G-06), membuka lobi, mengawasi, membuka kunci, mengoreksi esai, merilis hasil.
+  - Siswa (mahasiswa): **tidak punya akun**. Masuk dengan kode ujian lalu memilih nama (S-01, S-02), lihat DECISIONS #10.
 - Pengawas membuka kunci **dari perangkatnya sendiri**, bukan lewat PIN di perangkat mahasiswa.
 - Deteksi keluar layar yang keliru (false positive) masih bisa diterima, karena pengawas akan mendatangi meja mahasiswa.
 
@@ -49,6 +53,7 @@ Target deploy: **Hostinger shared hosting paket Business** (akun yang sama denga
 
 ## 4. Desain real-time: polling, bukan push
 
+- **Di lobi** (`waiting`): siswa `GET /exam/{session}/status` setiap 5 detik sampai pengawas memulai ujian.
 - **Saat terkunci**: kunci langsung aktif di browser. Browser lalu `POST /exam/{session}/lock` dengan alasannya.
 - **Selama terkunci**: hanya mahasiswa yang terkunci yang melakukan `GET /exam/{session}/status` setiap 3 detik, sampai status kembali `active`.
 - **Heartbeat**: mahasiswa yang tidak terkunci mengirim jawaban yang belum tersimpan, sekaligus `last_seen_at`, setiap 20–30 detik, plus setiap kali jawaban berubah (dengan debounce).
@@ -59,13 +64,13 @@ Target deploy: **Hostinger shared hosting paket Business** (akun yang sama denga
 
 1. **Server adalah sumber kebenaran.** Status kunci, timer, dan skor ditentukan di server, bukan di browser.
 2. Endpoint simpan jawaban **menolak dengan HTTP 423** kalau sesi berstatus `locked`, dan **409/410** kalau sesi `submitted`/`expired` atau melewati `deadline_at`.
-3. **Timer dihitung di server**: `deadline_at = min(exam.ends_at, started_at + duration + extra_minutes)`. Browser hanya menampilkan hitung mundur berdasarkan `deadline_at` dari server.
+3. **Timer dihitung di server**, serentak sejak pengawas menekan "Mulai ujian": `deadline_at = min(exam.ends_at, exam.started_at + duration + extra_minutes)`. Siswa yang terlambat mendapat sisa waktu (DECISIONS #11). Browser hanya menampilkan hitung mundur berdasarkan `deadline_at` dari server.
 4. **Waktu tetap berjalan selama terkunci** (default). Pengawas bisa menambah `extra_minutes` per sesi.
-5. **Satu perangkat per sesi.** Saat mulai ujian, server membuat `device_token` dan menyimpannya di browser. Request dengan token berbeda dicatat sebagai kunci `second_device`, dan sesi dikunci.
+5. **Satu perangkat per sesi.** Saat siswa memilih nama, server membuat `device_token` dan menyimpannya di browser; token ini satu-satunya bukti identitas sesi. Nama yang sudah dipakai tidak bisa dipilih lagi tanpa izin pengawas (`device_requests`, Fase 2). Request dengan token berbeda ke sesi yang sedang berjalan dicatat sebagai kunci `second_device`, dan sesi dikunci.
 6. **Kunci jawaban tidak pernah dikirim ke browser mahasiswa.** Respons soal hanya berisi `id`, `body`, dan opsi (`id`, `body`).
-7. Mulai ujian butuh **token ujian** (6 karakter) yang diumumkan pengawas di ruangan.
+7. Masuk ujian butuh **kode ujian** (6 karakter) yang diumumkan pengawas di ruangan. Kode hanya berlaku selama ujian `ready`/`open` dan pintu masuk (`entry_open`) terbuka.
 8. Setiap kunci dan buka kunci dicatat di `lock_events`: siapa yang membuka, kapan, dan catatannya. Data ini untuk audit, jangan dihapus.
-9. Soal yang sudah dipakai di ujian berstatus `open`/`closed` **tidak boleh diedit**. Perubahan harus membuat soal baru. Ini mencegah nilai berubah setelah ujian.
+9. Soal milik ujian berstatus `open`/`closed`/`archived` **tidak boleh diedit**. Ini mencegah nilai berubah setelah ujian. Satu-satunya pengecualian adalah aksi "Perbaiki kunci" (G-10) yang menghitung ulang skor dan tercatat di audit log.
 10. Sesi yang melewati `deadline_at` di-submit otomatis oleh scheduler (setiap menit), juga secara lazy saat ada request ke sesi tersebut.
 
 ## 6. Pemicu kunci di browser
@@ -84,14 +89,14 @@ Keterbatasan yang sudah diterima (tidak perlu dikejar): HP kedua, screenshot, sp
 - Setiap jawaban langsung disimpan ke `localStorage` (key per sesi), lalu dikirim ke server.
 - Pengiriman gagal → antre di localStorage, kirim ulang otomatis (backoff), dan tampilkan indikator "Belum tersimpan".
 - Simpan jawaban harus **idempoten**: upsert per (`exam_session_id`, `question_id`).
-- Urutan soal dan opsi diacak per mahasiswa (kalau diaktifkan di ujian), dibuat sekali saat sesi dimulai dan disimpan di `exam_sessions.layout`.
+- Urutan soal dan opsi diacak per siswa (kalau diaktifkan di ujian), dibuat sekali saat sesi menjadi `active` dan disimpan di `exam_sessions.layout`. Opsi soal `true_false` tidak diacak; blok `info` tetap di posisinya.
 - Teks Arab: pakai `dir="auto"` pada isi soal/opsi dan font yang mendukung Arab dengan harakat.
 - Tampilan mobile-first.
 
 ## 8. Penilaian
 
 - Pilihan ganda dinilai otomatis saat submit: `skor = (jumlah poin benar / total poin) × 100`, dua desimal, skala 0–100 (sama dengan rekap nilai yang dipakai sekarang).
-- Bobot per soal: `exam_questions.points` (default 1).
+- Bobot per soal: `questions.points` (default 1). Blok `info` tidak dihitung. Soal `true_false` dinilai seperti pilihan ganda.
 - Esai (Fase 4): `points_awarded` diisi pengajar. Skor akhir baru final setelah semua esai dikoreksi (`exam_sessions.grading_status`).
 - Logika penilaian ada di **satu service class** (`App\Services\ScoringService`) dan wajib punya test.
 
@@ -113,7 +118,7 @@ Alur: upload PDF → `import_batches` (status `queued`) → job memanggil API LL
 
 ## 11. Urutan pengerjaan
 
-1. **Fase 1 (MVP, nilai cepat)**: auth dan peran, master data (angkatan, mata kuliah, periode, user + impor user dari Excel), bank soal pilihan ganda manual, penjadwalan ujian, halaman ujian dengan autosave dan timer server, penilaian otomatis, ekspor Excel.
+1. **Fase 1 (MVP, nilai cepat)**: login pengajar/admin dan peran, master data (mata pelajaran, periode, user pengajar), kelas & siswa + impor dari Excel (G-03), editor ujian dengan soal pilihan ganda, benar/salah, dan blok info (G-04–G-07), lobi dan mulai serentak (G-08 Lobi, S-01–S-03), halaman ujian dengan autosave dan timer server (S-04, S-06), penilaian otomatis, hasil dan ekspor Excel (G-10).
 2. **Fase 2 (integritas)**: pemicu kunci, endpoint lock/status, halaman monitoring pengawas, buka kunci, tambah waktu, satu perangkat per sesi.
 3. **Fase 3**: impor soal dari PDF dengan AI.
 4. **Fase 4**: soal esai dan koreksi manual, analisis butir soal (tingkat kesulitan, daya beda).
@@ -125,11 +130,12 @@ Selesaikan dan uji satu fase sebelum masuk fase berikutnya.
 - `ScoringService`: semua benar, semua salah, sebagian, bobot berbeda, soal tidak dijawab.
 - Simpan jawaban ditolak (423) saat sesi `locked`.
 - Simpan jawaban ditolak setelah `deadline_at`; auto-submit oleh scheduler.
-- `deadline_at` dihitung benar, termasuk `extra_minutes` dan batas `exam.ends_at`.
+- `deadline_at` dihitung benar dari `exam.started_at`, termasuk `extra_minutes`, siswa yang terlambat, dan batas `exam.ends_at`.
 - `device_token` berbeda → sesi terkunci dengan alasan `second_device`.
-- Respons soal ke mahasiswa tidak mengandung `is_correct`.
-- Mahasiswa tidak bisa mengakses sesi milik mahasiswa lain (policy).
-- Soal yang terpakai di ujian `open`/`closed` tidak bisa diedit.
+- Respons soal ke siswa tidak mengandung `is_correct`.
+- Token perangkat sesi A tidak bisa mengakses sesi B.
+- Nama yang sudah dipakai tidak bisa dipilih lagi.
+- Soal milik ujian `open`/`closed` tidak bisa diedit.
 
 Sebelum dipakai ujian sungguhan: **uji beban** dengan ±40 akun simulasi di hosting, lalu pantau Resource Usage di hPanel.
 

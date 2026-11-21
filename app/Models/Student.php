@@ -1,0 +1,48 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/** Siswa tanpa akun: masuk lewat kode ujian + pilih nama (DECISIONS #10). */
+#[Fillable(['roll_number', 'name', 'student_number', 'is_active'])]
+class Student extends Model
+{
+    use HasFactory;
+
+    protected $attributes = ['is_active' => true];
+
+    protected function casts(): array
+    {
+        return [
+            'roll_number' => 'integer',
+            'is_active' => 'boolean',
+        ];
+    }
+
+    public function cohort(): BelongsTo
+    {
+        return $this->belongsTo(Cohort::class);
+    }
+
+    public function examSessions(): HasMany
+    {
+        return $this->hasMany(ExamSession::class);
+    }
+
+    public function scopeActive(Builder $query): void
+    {
+        $query->where('is_active', true);
+    }
+
+    /** Label di daftar "Pilih nama": "3 – Bilal". */
+    public function displayName(): string
+    {
+        return $this->roll_number.' – '.$this->name;
+    }
+}
