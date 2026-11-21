@@ -2,6 +2,11 @@
 
 namespace App\Providers;
 
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +24,36 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        if ($this->app->isProduction()) {
+            URL::forceScheme('https');
+        }
+
+        $this->configureRateLimiting();
+    }
+
+    /** Batas di docs/SECURITY.md §9. */
+    private function configureRateLimiting(): void
+    {
+        // Throttle berjalan sebelum route model binding: parameter bisa masih berupa id.
+        $sessionKey = function (Request $request): string {
+            $param = $request->route('examSession');
+
+            return (string) ($param instanceof Model ? $param->getKey() : $param);
+        };
+
+        // Satu kelas berbagi IP WiFi, jadi batas ketat per session browser, longgar per IP.
+        RateLimiter::for('exam-entry', fn (Request $request) => [
+            Limit::perMinute(10)->by('entry:'.$request->session()->getId()),
+            Limit::perMinute(120)->by('entry-ip:'.$request->ip()),
+        ]);
+
+        RateLimiter::for('exam-pick-name', fn (Request $request) => Limit::perMinute(10)
+            ->by('pick:'.$request->session()->getId()));
+
+        RateLimiter::for('exam-answers', fn (Request $request) => Limit::perMinute(120)
+            ->by('answers:'.$sessionKey($request)));
+
+        RateLimiter::for('exam-status', fn (Request $request) => Limit::perMinute(40)
+            ->by('status:'.$sessionKey($request)));
     }
 }

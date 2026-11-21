@@ -7,6 +7,9 @@
         "dev": "vite"
     },
     "devDependencies": {
+        "@alpinejs/csp": "3.17.5",
+        "@fontsource/amiri": "5.3.0",
+        "@fontsource/plus-jakarta-sans": "5.3.0",
         "@tailwindcss/vite": "^4.0.0",
         "concurrently": "^10.0.3",
         "laravel-vite-plugin": "^3.1",

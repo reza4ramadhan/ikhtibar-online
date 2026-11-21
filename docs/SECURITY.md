@@ -72,7 +72,7 @@ Di luar cakupan (sudah diterima): HP kedua, screenshot, kamera, split-screen And
 - Nama yang sudah punya sesi tidak bisa dipilih lagi. Perangkat baru hanya bisa mengambil alih sesi lewat persetujuan pengawas (`device_requests`, Fase 2).
 - Daftar nama di S-02 hanya berisi nomor absen dan nama, tanpa nomor induk atau data lain.
 - Kode ujian (`access_token`) adalah satu-satunya gerbang masuk: hanya berlaku saat ujian `ready`/`open` dan `entry_open = true`, dan bisa dibuat ulang oleh pengawas. Rate limit di §9.
-- Endpoint status (polling di lobi dan saat terkunci) hanya mengembalikan `{status, deadline_at}`, tanpa data lain.
+- Endpoint status (polling di lobi dan saat terkunci) hanya mengembalikan `{status, deadline_at, now}`, tanpa data lain. `now` (waktu server) dipakai browser untuk mengoreksi selisih jam perangkat.
 - Skor tidak dikirim ke browser kecuali `result_visibility = score`, hasil sudah dirilis (`results_released_at`), **dan** sesi sudah `submitted`/`expired`.
 - Pembahasan (`questions.explanation`) tidak pernah dikirim selama ujian.
 
@@ -120,7 +120,7 @@ Di luar cakupan (sudah diterima): HP kedua, screenshot, kamera, split-screen And
 | Pilih nama | 10/menit | session browser |
 | Simpan jawaban | 120/menit | sesi |
 | Status (polling di lobi / saat terkunci) | 40/menit | sesi |
-| Heartbeat | 10/menit | sesi |
+| Heartbeat | (digabung dengan simpan jawaban: request simpan kosong tiap 25 detik) | sesi |
 | Monitoring pengawas | 30/menit | user |
 | Upload PDF impor AI | 10/jam | user |
 | Reset password | 3/jam | user |

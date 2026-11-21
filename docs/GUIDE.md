@@ -56,7 +56,7 @@ Target deploy: **Hostinger shared hosting paket Business** (akun yang sama denga
 - **Di lobi** (`waiting`): siswa `GET /exam/{session}/status` setiap 5 detik sampai pengawas memulai ujian.
 - **Saat terkunci**: kunci langsung aktif di browser. Browser lalu `POST /exam/{session}/lock` dengan alasannya.
 - **Selama terkunci**: hanya mahasiswa yang terkunci yang melakukan `GET /exam/{session}/status` setiap 3 detik, sampai status kembali `active`.
-- **Heartbeat**: mahasiswa yang tidak terkunci mengirim jawaban yang belum tersimpan, sekaligus `last_seen_at`, setiap 20–30 detik, plus setiap kali jawaban berubah (dengan debounce).
+- **Heartbeat**: siswa yang tidak terkunci memanggil endpoint simpan jawaban (`POST /ujian/{session}/jawaban`) setiap 25 detik, walau tanpa jawaban baru, sekaligus memperbarui `last_seen_at`; plus setiap kali jawaban berubah (debounce 800 ms).
 - **Halaman monitoring pengawas**: polling setiap 5 detik. Isinya daftar sesi dengan status, sisa waktu, jumlah soal terjawab, dan kunci yang aktif.
 - Endpoint polling harus ringan: tanpa eager-load yang tidak perlu, respons JSON kecil.
 
@@ -90,7 +90,8 @@ Keterbatasan yang sudah diterima (tidak perlu dikejar): HP kedua, screenshot, sp
 - Pengiriman gagal → antre di localStorage, kirim ulang otomatis (backoff), dan tampilkan indikator "Belum tersimpan".
 - Simpan jawaban harus **idempoten**: upsert per (`exam_session_id`, `question_id`).
 - Urutan soal dan opsi diacak per siswa (kalau diaktifkan di ujian), dibuat sekali saat sesi menjadi `active` dan disimpan di `exam_sessions.layout`. Opsi soal `true_false` tidak diacak; blok `info` tetap di posisinya.
-- Teks Arab: pakai `dir="auto"` pada isi soal/opsi dan font yang mendukung Arab dengan harakat.
+- Teks Arab: arah teks ditentukan per baris dari huruf pertama (setara `dir="auto"`, tapi ditulis eksplisit) dan baris RTL memakai Amiri. Jangan memakai selector CSS `:dir()`: minifier Vite mengubahnya menjadi `:lang()` sehingga tidak cocok di halaman `lang="id"`.
+- "Tutup soal yang sudah dijawab" (`lock_answered_questions`) **baru ditegakkan di browser**. Penegakan di server menyusul (perlu penanda soal yang sudah ditinggalkan).
 - Tampilan mobile-first.
 
 ## 8. Penilaian

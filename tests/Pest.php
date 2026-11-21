@@ -6,6 +6,7 @@ use App\Models\ExamSession;
 use App\Models\Question;
 use App\Models\Student;
 use App\Services\ExamLifecycle;
+use App\Support\ExamDeviceCookie;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -80,4 +81,10 @@ function answer(ExamSession $session, Question $q, ?int $optionIndex): void
     ]);
     $a->question()->associate($q);
     $a->save();
+}
+
+/** Request sebagai perangkat pemilik sesi (cookie token perangkat). */
+function asDevice(ExamSession $session, string $rawToken): TestCase
+{
+    return test()->withCredentials()->withCookie(ExamDeviceCookie::name($session->exam_id), $session->id.'|'.$rawToken);
 }
