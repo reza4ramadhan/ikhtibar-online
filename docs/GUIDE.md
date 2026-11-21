@@ -1,0 +1,149 @@
+# Panduan Pengembangan — Ikhtibar Online Sekolah Dai
+
+Aplikasi ujian (ikhtibar) online untuk Sekolah Dai, terinspirasi exam.net.
+**Tujuan utama: nilai ujian keluar di hari yang sama dan siap diinput ke SIATA.**
+Fitur anti-curang (kunci layar) itu penting, tapi tujuan utamanya tetap nilai cepat.
+
+Baca juga: `docs/SCHEMA.md` (skema database), `docs/SECURITY.md` (panduan keamanan, **wajib** dipatuhi), dan `docs/DECISIONS.md` (catatan keputusan).
+
+---
+
+## 1. Konteks pengguna
+
+- Skala kecil: ±40 mahasiswa per angkatan, ±15 mata kuliah per periode.
+- Ujian **selalu tatap muka** di ruangan, diawasi pengawas. Mahasiswa memakai perangkat masing-masing (HP/laptop).
+- Peran:
+  - `admin`: bagian akademik. Mengelola master data, user, ujian, dan ekspor nilai.
+  - `pengajar`: membuat soal, menjadwalkan ujian, mengawasi, membuka kunci, mengoreksi esai.
+  - `mahasiswa`: hanya mengerjakan ujian.
+- Pengawas membuka kunci **dari perangkatnya sendiri**, bukan lewat PIN di perangkat mahasiswa.
+- Deteksi keluar layar yang keliru (false positive) masih bisa diterima, karena pengawas akan mendatangi meja mahasiswa.
+
+## 2. Stack
+
+| Lapisan | Pilihan |
+|---|---|
+| Backend | Laravel 13, PHP 8.3+ (cek syarat versi saat install) |
+| Panel admin & pengajar | Filament (versi stabil terbaru yang kompatibel dengan Laravel 13) |
+| Halaman ujian mahasiswa | Blade + Alpine.js, **bukan** Livewire/Filament |
+| Database | MySQL, charset `utf8mb4` / `utf8mb4_unicode_ci` |
+| Ekspor | maatwebsite/excel |
+| Test | Pest |
+| Zona waktu | `Asia/Makassar` (WITA) |
+
+Kenapa halaman ujian tidak memakai Livewire: Livewire butuh koneksi ke server di setiap interaksi. Halaman ujian harus tetap berfungsi kalau WiFi putus-putus.
+
+## 3. Batasan hosting (WAJIB dipatuhi)
+
+Target deploy: **Hostinger shared hosting paket Business** (akun yang sama dengan SIMTAD).
+
+- **Tidak ada WebSocket masuk.** Jangan pakai Laravel Reverb, Soketi, atau server WebSocket apa pun.
+- **Tidak ada proses yang terus berjalan.** Tidak ada `queue:work` permanen, Supervisor, Horizon, atau Octane.
+- Request dihentikan setelah ±120 detik. Pekerjaan lama (misalnya panggilan AI) harus lewat queue.
+- Queue: `QUEUE_CONNECTION=database`, diproses lewat scheduler:
+  - cron: `* * * * * cd /path && php artisan schedule:run >> /dev/null 2>&1`
+  - di `routes/console.php`: `Schedule::command('queue:work --stop-when-empty --max-time=50')->everyMinute()->withoutOverlapping();`
+- Tidak ada Redis. Pakai driver `database` untuk cache, session, dan queue.
+- Aset front-end (Vite) di-build di lokal/CI, lalu `public/build` ikut di-deploy. Jangan berasumsi ada `npm` di server.
+- Document root diarahkan ke folder `public/`.
+
+## 4. Desain real-time: polling, bukan push
+
+- **Saat terkunci**: kunci langsung aktif di browser. Browser lalu `POST /exam/{session}/lock` dengan alasannya.
+- **Selama terkunci**: hanya mahasiswa yang terkunci yang melakukan `GET /exam/{session}/status` setiap 3 detik, sampai status kembali `active`.
+- **Heartbeat**: mahasiswa yang tidak terkunci mengirim jawaban yang belum tersimpan, sekaligus `last_seen_at`, setiap 20–30 detik, plus setiap kali jawaban berubah (dengan debounce).
+- **Halaman monitoring pengawas**: polling setiap 5 detik. Isinya daftar sesi dengan status, sisa waktu, jumlah soal terjawab, dan kunci yang aktif.
+- Endpoint polling harus ringan: tanpa eager-load yang tidak perlu, respons JSON kecil.
+
+## 5. Aturan keamanan ujian (jangan dilonggarkan)
+
+1. **Server adalah sumber kebenaran.** Status kunci, timer, dan skor ditentukan di server, bukan di browser.
+2. Endpoint simpan jawaban **menolak dengan HTTP 423** kalau sesi berstatus `locked`, dan **409/410** kalau sesi `submitted`/`expired` atau melewati `deadline_at`.
+3. **Timer dihitung di server**: `deadline_at = min(exam.ends_at, started_at + duration + extra_minutes)`. Browser hanya menampilkan hitung mundur berdasarkan `deadline_at` dari server.
+4. **Waktu tetap berjalan selama terkunci** (default). Pengawas bisa menambah `extra_minutes` per sesi.
+5. **Satu perangkat per sesi.** Saat mulai ujian, server membuat `device_token` dan menyimpannya di browser. Request dengan token berbeda dicatat sebagai kunci `second_device`, dan sesi dikunci.
+6. **Kunci jawaban tidak pernah dikirim ke browser mahasiswa.** Respons soal hanya berisi `id`, `body`, dan opsi (`id`, `body`).
+7. Mulai ujian butuh **token ujian** (6 karakter) yang diumumkan pengawas di ruangan.
+8. Setiap kunci dan buka kunci dicatat di `lock_events`: siapa yang membuka, kapan, dan catatannya. Data ini untuk audit, jangan dihapus.
+9. Soal yang sudah dipakai di ujian berstatus `open`/`closed` **tidak boleh diedit**. Perubahan harus membuat soal baru. Ini mencegah nilai berubah setelah ujian.
+10. Sesi yang melewati `deadline_at` di-submit otomatis oleh scheduler (setiap menit), juga secara lazy saat ada request ke sesi tersebut.
+
+## 6. Pemicu kunci di browser
+
+- `document.visibilitychange` → `hidden`
+- `window.blur` (dengan debounce ±500 ms untuk mengurangi false positive)
+- Keluar fullscreen (`fullscreenchange`). Hanya berlaku di desktop; fullscreen diminta saat mulai ujian.
+- `pagehide`
+- Saat terkunci: tampilkan layar penuh "Ujian terkunci, tunggu pengawas", sembunyikan soal, hentikan input.
+- Catat alasan dan metadata ringan (user agent, waktu klien) di payload.
+
+Keterbatasan yang sudah diterima (tidak perlu dikejar): HP kedua, screenshot, split-screen di sebagian Android.
+
+## 7. Halaman ujian mahasiswa: ketahanan jaringan
+
+- Setiap jawaban langsung disimpan ke `localStorage` (key per sesi), lalu dikirim ke server.
+- Pengiriman gagal → antre di localStorage, kirim ulang otomatis (backoff), dan tampilkan indikator "Belum tersimpan".
+- Simpan jawaban harus **idempoten**: upsert per (`exam_session_id`, `question_id`).
+- Urutan soal dan opsi diacak per mahasiswa (kalau diaktifkan di ujian), dibuat sekali saat sesi dimulai dan disimpan di `exam_sessions.layout`.
+- Teks Arab: pakai `dir="auto"` pada isi soal/opsi dan font yang mendukung Arab dengan harakat.
+- Tampilan mobile-first.
+
+## 8. Penilaian
+
+- Pilihan ganda dinilai otomatis saat submit: `skor = (jumlah poin benar / total poin) × 100`, dua desimal, skala 0–100 (sama dengan rekap nilai yang dipakai sekarang).
+- Bobot per soal: `exam_questions.points` (default 1).
+- Esai (Fase 4): `points_awarded` diisi pengajar. Skor akhir baru final setelah semua esai dikoreksi (`exam_sessions.grading_status`).
+- Logika penilaian ada di **satu service class** (`App\Services\ScoringService`) dan wajib punya test.
+
+## 9. Ekspor nilai
+
+- Per ujian: Excel berisi No, Nomor Induk, Nama, Nilai, Status (hadir/tidak hadir), jumlah kunci.
+- Rekap per angkatan per periode: matriks mahasiswa × mata kuliah, ditambah Total dan Rata-rata.
+- **Format impor SIATA belum dikonfirmasi.** Jangan menebak. Buat kelas export terpisah (`SiataExport`) yang mudah diubah setelah formatnya diketahui.
+
+## 10. Impor soal dari PDF dengan AI (Fase 3)
+
+Alur: upload PDF → `import_batches` (status `queued`) → job memanggil API LLM dengan **PDF dikirim langsung** (jangan ekstrak teks dengan library PHP, karena teks Arab sering rusak) → JSON terstruktur → draft soal (`status = draft`, `source = ai_import`) → **pengajar wajib review dan approve** setiap soal → baru masuk bank soal.
+
+- Format keluaran yang diminta dari model: `[{ "body", "options": [{ "body", "is_correct" }], "confidence", "notes" }]`. Validasi dengan JSON schema; kalau gagal, batch berstatus `failed` dengan pesan error.
+- Simpan respons mentah di `import_batches.raw_response` untuk debugging.
+- API key hanya di `.env` server, tidak pernah dikirim ke browser.
+- Panggilan API dibungkus interface (`App\Contracts\QuestionExtractor`) supaya penyedia model bisa diganti.
+- Jangan pernah otomatis mempublikasikan soal dari AI.
+
+## 11. Urutan pengerjaan
+
+1. **Fase 1 (MVP, nilai cepat)**: auth dan peran, master data (angkatan, mata kuliah, periode, user + impor user dari Excel), bank soal pilihan ganda manual, penjadwalan ujian, halaman ujian dengan autosave dan timer server, penilaian otomatis, ekspor Excel.
+2. **Fase 2 (integritas)**: pemicu kunci, endpoint lock/status, halaman monitoring pengawas, buka kunci, tambah waktu, satu perangkat per sesi.
+3. **Fase 3**: impor soal dari PDF dengan AI.
+4. **Fase 4**: soal esai dan koreksi manual, analisis butir soal (tingkat kesulitan, daya beda).
+
+Selesaikan dan uji satu fase sebelum masuk fase berikutnya.
+
+## 12. Test yang wajib ada
+
+- `ScoringService`: semua benar, semua salah, sebagian, bobot berbeda, soal tidak dijawab.
+- Simpan jawaban ditolak (423) saat sesi `locked`.
+- Simpan jawaban ditolak setelah `deadline_at`; auto-submit oleh scheduler.
+- `deadline_at` dihitung benar, termasuk `extra_minutes` dan batas `exam.ends_at`.
+- `device_token` berbeda → sesi terkunci dengan alasan `second_device`.
+- Respons soal ke mahasiswa tidak mengandung `is_correct`.
+- Mahasiswa tidak bisa mengakses sesi milik mahasiswa lain (policy).
+- Soal yang terpakai di ujian `open`/`closed` tidak bisa diedit.
+
+Sebelum dipakai ujian sungguhan: **uji beban** dengan ±40 akun simulasi di hosting, lalu pantau Resource Usage di hPanel.
+
+## 13. Konvensi
+
+- Nama kode (kelas, tabel, kolom) dalam bahasa Inggris. Teks UI dalam Bahasa Indonesia.
+- Otorisasi lewat Policy dan Gate; jangan cek peran langsung di controller.
+- Semua waktu disimpan di DB dalam UTC dan ditampilkan dalam WITA.
+- Jangan menambah dependency besar tanpa alasan yang ditulis di PR atau commit.
+- Jangan menjalankan migrasi destruktif (`migrate:fresh`) di produksi.
+
+## 14. Keputusan yang masih terbuka
+
+- Format impor SIATA (perlu dicek apakah SIATA bisa impor Excel).
+- Apakah nilai boleh langsung ditampilkan ke mahasiswa setelah submit (default: tidak; diatur per ujian).
+- Subdomain tujuan deploy.
+- Penyedia LLM untuk impor PDF.

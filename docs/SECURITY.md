@@ -1,0 +1,225 @@
+# Panduan Keamanan — Ikhtibar Online Sekolah Dai
+
+Panduan keamanan yang **wajib diikuti** saat membangun dan menjalankan aplikasi ini.
+Dokumen ini melengkapi `docs/GUIDE.md` bagian 5 (aturan keamanan ujian), bukan menggantikannya.
+Kalau ada konflik, pilih aturan yang **lebih ketat**.
+
+---
+
+## 1. Aset yang dilindungi
+
+| Aset | Kenapa penting | Tingkat |
+|---|---|---|
+| Soal ujian sebelum ujian dimulai | Bocor = ujian harus diulang | Tinggi |
+| Kunci jawaban (`question_options.is_correct`) | Bocor = nilai tidak sah | Tinggi |
+| Nilai dan jawaban mahasiswa | Dasar keputusan akademik | Tinggi |
+| Akun admin dan pengajar | Bisa mengubah soal, nilai, membuka kunci | Tinggi |
+| Data pribadi mahasiswa (nama, nomor induk) | Kewajiban UU PDP (UU No. 27/2022) | Sedang |
+| API key LLM | Bisa disalahgunakan, menimbulkan tagihan | Sedang |
+| Catatan kunci/buka kunci (`lock_events`) | Bukti jika ada sengketa kecurangan | Sedang |
+
+## 2. Model ancaman
+
+Urut dari yang paling mungkin terjadi:
+
+| # | Pelaku | Contoh serangan | Kontrol utama |
+|---|---|---|---|
+| 1 | Mahasiswa curang (biasa) | Pindah aplikasi, buka catatan, tanya teman | Pemicu kunci + pengawas di ruangan |
+| 2 | Mahasiswa paham teknis | Buka DevTools, ubah request, kirim jawaban saat terkunci, ubah timer, cari kunci jawaban di respons | Server sebagai sumber kebenaran (§5) |
+| 3 | Mahasiswa mengakses data orang lain | Ganti ID sesi di URL (IDOR) | Policy + scoped binding (§4) |
+| 4 | Orang luar | Tebak password, scanning, akses `.env` | Rate limit, hardening (§9, §10) |
+| 5 | Akun pengajar bocor | Unduh soal, ubah nilai | MFA, audit log (§3, §7) |
+| 6 | Orang dalam | Pengajar/admin mengubah nilai diam-diam | Audit log, perubahan nilai wajib beralasan (§7) |
+| 7 | Isi PDF yang diimpor | Teks jahat atau prompt injection dalam PDF | Keluaran AI = data tak tepercaya (§8) |
+
+Di luar cakupan (sudah diterima): HP kedua, screenshot, kamera, split-screen Android. Ini ditangani oleh pengawasan di ruangan.
+
+## 3. Autentikasi
+
+- Password di-hash dengan hasher bawaan Laravel (bcrypt/argon2). Jangan pernah menyimpan atau me-log password mentah.
+- **Admin dan pengajar wajib MFA** (TOTP). Gunakan MFA bawaan Filament kalau tersedia di versi yang dipasang; kalau tidak, pakai paket 2FA yang terawat. Verifikasi saat instalasi.
+- Password awal mahasiswa dibuat acak (minimal 10 karakter), dibagikan lewat jalur resmi, dan **wajib diganti saat login pertama**.
+- Panjang password minimal 10 karakter, dicek dengan `Password::defaults()` termasuk `uncompromised()`.
+- Regenerasi session saat login (`$request->session()->regenerate()`) dan invalidasi saat logout.
+- Cookie session: `SESSION_SECURE_COOKIE=true`, `http_only=true`, `same_site=lax`.
+- Masa berlaku session: admin/pengajar 120 menit idle. Mahasiswa cukup panjang untuk durasi ujian terlama + 30 menit.
+- Akses panel Filament: `User::canAccessPanel()` hanya mengizinkan `admin` dan `pengajar` dengan `is_active = true`.
+- Akun nonaktif (`is_active = false`) tidak bisa login, dan session yang sedang berjalan ikut dihentikan.
+- Pesan error login selalu generik ("Nomor induk atau password salah"). Jangan bedakan "user tidak ada" dan "password salah".
+
+## 4. Otorisasi
+
+- **Semua** akses data lewat Policy/Gate. Tidak ada `if ($user->role === ...)` di controller atau view.
+- Hak per peran:
+  - `mahasiswa`: hanya sesi miliknya sendiri, hanya ujian untuk angkatannya, hanya saat ujian `open` dan dalam jendela waktu.
+  - `pengajar`: hanya ujian yang ia buat atau ia awasi (`exam_supervisors`). Hanya pengawas ujian tersebut yang bisa membuka kunci dan menambah waktu.
+  - `admin`: semua data, tetapi setiap perubahan nilai tercatat (§7).
+- Route model binding memakai scoping: sesi harus milik ujian di URL, dan milik user yang login.
+- Model memakai `$fillable` yang eksplisit. **Dilarang** `$guarded = []`. Kolom `role`, `score`, `status`, `is_correct`, `points_awarded`, dan `device_token` tidak boleh di-mass-assign dari input user.
+- Respons ke mahasiswa memakai API Resource khusus (`StudentQuestionResource`) yang hanya memuat field yang diizinkan. Jangan pernah `return $model->toArray()` ke mahasiswa.
+
+## 5. Integritas ujian (tambahan dari docs/GUIDE.md §5)
+
+- **Soal tidak dikirim sebelum sesi dimulai.** Endpoint soal hanya melayani sesi `active` dan dalam jendela `starts_at`–`deadline_at`.
+- Simpan jawaban memvalidasi bahwa:
+  1. `question_id` ada di `exam_sessions.layout` milik sesi itu,
+  2. `question_option_id` adalah opsi dari soal tersebut,
+  3. sesi `active`, belum lewat `deadline_at`, dan `device_token` cocok.
+  Kalau salah satu gagal, tolak dan catat.
+- Waktu yang dipakai **selalu waktu server**. `client_saved_at` hanya untuk debugging dan tidak memengaruhi keabsahan.
+- Tidak ada masa tenggang setelah `deadline_at`. Yang dinilai adalah jawaban yang sudah tersimpan di server.
+- `device_token`: 32 byte acak (`random_bytes`). Yang disimpan hanya hash SHA-256-nya, dan perbandingan memakai `hash_equals`.
+- Token ujian (`access_token`): rate limit 5 percobaan per menit per mahasiswa. Bisa dibuat ulang oleh pengawas.
+- Endpoint status (polling saat terkunci) hanya mengembalikan `{status, deadline_at}`, tanpa data lain.
+- Skor tidak dikirim ke browser kecuali `show_score_to_student = true` **dan** sesi sudah `submitted`.
+- Pembahasan (`questions.explanation`) tidak pernah dikirim selama ujian.
+
+## 6. Kerahasiaan soal di sisi pengajar
+
+- Bank soal hanya terlihat oleh pengajar mata kuliah terkait dan admin.
+- Ekspor soal (kalau nanti dibuat) hanya untuk admin, dan tercatat di audit log.
+- PDF sumber impor disimpan di disk `local` (privat) dengan nama acak, **bukan** di `storage/app/public`.
+- Hapus PDF sumber setelah batch selesai di-review, atau maksimal 30 hari.
+
+## 7. Integritas nilai dan audit log
+
+- Pasang `spatie/laravel-activitylog`, atau tabel `audit_logs` sendiri, untuk mencatat:
+  - perubahan `exam_sessions.score`, `answers.points_awarded`, `answers.is_correct`,
+  - perubahan pengaturan ujian setelah status `scheduled`,
+  - approve/edit/arsip soal,
+  - buka kunci dan tambah waktu (selain di `lock_events`),
+  - perubahan peran user, reset password, dan aktivasi/nonaktivasi akun,
+  - setiap ekspor nilai.
+- Isi log: siapa, kapan, nilai lama → nilai baru, alasan, dan IP.
+- Setelah `grading_status = final`, nilai **hanya bisa diubah lewat aksi "Koreksi Nilai"** dengan alasan wajib diisi.
+- Audit log **tidak bisa diedit atau dihapus** dari aplikasi, termasuk oleh admin.
+
+## 8. Validasi input dan output
+
+- **XSS**: Blade selalu memakai `{{ }}`. `{!! !!}` hanya boleh untuk HTML yang sudah disanitasi di server.
+  - Kalau isi soal memakai rich text, sanitasi saat **disimpan** dengan allowlist tag (misalnya `symfony/html-sanitizer`), lalu sanitasi lagi saat ditampilkan.
+- **SQL injection**: hanya Eloquent atau Query Builder dengan binding. Dilarang menyisipkan variabel ke `DB::raw()` atau `whereRaw()` tanpa binding.
+- **CSRF**: proteksi bawaan Laravel tetap aktif. Request `fetch` dari halaman ujian menyertakan header `X-CSRF-TOKEN`.
+- **Upload PDF**: validasi `mimetypes:application/pdf` (berdasarkan isi file, bukan ekstensi), maksimal 20 MB, simpan dengan nama acak di disk privat, dan jangan pernah dieksekusi atau disajikan langsung.
+- **Impor user dari Excel**: validasi setiap baris, tolak seluruh file kalau ada baris tidak valid, lalu tampilkan daftar barisnya.
+- **Ekspor Excel (CSV/formula injection)**: sel teks yang diawali `=`, `+`, `-`, `@`, tab, atau CR diberi awalan `'`, atau ditulis eksplisit sebagai tipe string.
+- **Keluaran AI = data tak tepercaya**:
+  - Validasi dengan JSON schema yang ketat dan tolak field yang tidak dikenal.
+  - Sanitasi teks seperti input user biasa.
+  - Instruksi di dalam PDF tidak boleh mengubah perilaku aplikasi. Keluaran AI hanya menjadi **draft soal**, tidak pernah memicu aksi lain.
+  - Kunci jawaban dari AI hanyalah usulan; status soal tetap `draft` sampai di-approve pengajar.
+
+## 9. Rate limiting
+
+| Endpoint | Batas | Kunci |
+|---|---|---|
+| Login | 5/menit | username + IP |
+| Input token ujian | 5/menit | user |
+| Simpan jawaban | 120/menit | sesi |
+| Status (polling saat terkunci) | 40/menit | sesi |
+| Heartbeat | 10/menit | sesi |
+| Monitoring pengawas | 30/menit | user |
+| Upload PDF impor AI | 10/jam | user |
+| Reset password | 3/jam | user |
+
+Gunakan `RateLimiter::for()` di `AppServiceProvider` dengan nama limiter yang jelas.
+
+## 10. Konfigurasi produksi dan hardening
+
+### Wajib sebelum go-live
+- `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` terisi.
+- **Document root mengarah ke `public/`.** Uji: `https://<domain>/.env` dan `https://<domain>/composer.json` harus 404/403.
+- Paksa HTTPS (`URL::forceScheme('https')` di production) dan aktifkan HSTS.
+- `.env` tidak pernah masuk Git. Sediakan `.env.example` tanpa nilai rahasia.
+- `php artisan config:cache`, `route:cache`, dan `view:cache` saat deploy.
+- Hapus atau nonaktifkan route debug, Telescope, dan Debugbar di production.
+
+### Header keamanan (middleware)
+- `X-Frame-Options: DENY`, untuk mencegah halaman ujian dimuat dalam iframe.
+- `X-Content-Type-Options: nosniff`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `Permissions-Policy: camera=(), microphone=(), geolocation=()`
+- **Content-Security-Policy ketat untuk halaman ujian mahasiswa.** Gunakan **build CSP Alpine.js** (`@alpinejs/csp`) supaya tidak perlu `unsafe-eval`. Panel Filament boleh memakai CSP yang lebih longgar; uji dulu sebelum diperketat.
+
+### Database
+- **User database khusus** untuk aplikasi ini, dengan hak hanya ke database aplikasi ini. Jangan memakai user yang sama dengan SIMTAD.
+- Password database unik dan panjang.
+
+### Shared hosting
+- Akun hosting dipakai bersama SIMTAD. Celah di satu situs bisa berdampak ke situs lain, jadi kebersihan semua situs di akun ini ikut menentukan.
+- Permission: folder 755, file 644. Hanya `storage/` dan `bootstrap/cache/` yang bisa ditulis.
+- Jangan meninggalkan file instalasi, dump SQL, atau arsip `.zip` di folder publik.
+
+## 11. Dependency
+
+- `composer audit` dan `npm audit --omit=dev` dijalankan di CI. Gagalkan build untuk kerentanan **high/critical**.
+- Aktifkan Dependabot (atau sejenisnya) di repo GitHub.
+- Laravel, Filament, dan paket keamanan diperbarui minimal sebulan sekali di luar periode ujian.
+- Jangan memasang paket yang tidak terawat (lebih dari 12 bulan tanpa rilis) untuk fungsi keamanan.
+
+## 12. Data pribadi (UU PDP)
+
+- Kumpulkan seminimal mungkin: nama dan nomor induk. **Jangan** menyimpan NIK, alamat, atau nomor HP kalau tidak dibutuhkan untuk ujian.
+- File ekspor nilai dibuat sesuai permintaan dan langsung di-stream ke pengunduh, tidak disimpan di server.
+- `ip_address` dan `user_agent` hanya untuk keperluan audit ujian.
+- Masa simpan data (jawaban, lock events, log IP) perlu **keputusan lembaga**. Usulan awal: jawaban dan log disimpan sampai akhir tahun ajaran berikutnya, lalu dianonimkan atau dihapus.
+
+## 13. Logging dan pemantauan
+
+- Catat: login gagal, rate limit tercapai, penolakan 403/423 di endpoint ujian, kunci/buka kunci, dan error 500.
+- **Jangan** me-log password, token (ujian, device, session, API key), isi jawaban, atau kunci jawaban.
+- Log channel `daily`, simpan 30 hari.
+- Saat ujian berlangsung: pantau Resource Usage di hPanel dan log error.
+
+## 14. Backup dan pemulihan
+
+- Backup harian dari Hostinger **tidak cukup sendirian**. Tambahkan dump database terenkripsi ke penyimpanan terpisah:
+  - otomatis mingguan (via scheduler),
+  - **manual sebelum dan sesudah setiap periode ujian**.
+- Uji pemulihan backup minimal sekali sebelum go-live.
+
+## 15. Checklist hari ujian
+
+- [ ] `APP_DEBUG=false`, HTTPS aktif, `.env` tidak bisa diakses.
+- [ ] Backup database diambil sebelum ujian dimulai.
+- [ ] Token ujian sudah dibuat dan hanya diketahui pengawas.
+- [ ] Akun pengawas sudah login dan MFA berfungsi.
+- [ ] Uji coba dengan 1–2 akun dummy di perangkat nyata.
+- [ ] **Rencana cadangan**: soal versi kertas siap kalau server tidak bisa diakses.
+- [ ] Setelah ujian: semua sesi `submitted`/`expired`, backup kedua diambil, ekspor nilai diunduh.
+
+## 16. Penanganan insiden
+
+| Insiden | Tindakan segera |
+|---|---|
+| Soal bocor sebelum/saat ujian | Tutup ujian (`closed`), ganti soal, jadwalkan ulang, telusuri audit log ekspor/akses |
+| Akun pengajar/admin dicurigai bocor | Nonaktifkan akun, reset password dan MFA, cek audit log 30 hari terakhir |
+| Nilai diubah tanpa alasan | Bandingkan dengan audit log dan backup, pulihkan, laporkan ke pimpinan akademik |
+| Server tidak bisa diakses saat ujian | Jalankan rencana cadangan kertas; jawaban yang sudah tersimpan tetap aman |
+| API key LLM bocor | Cabut key di dashboard penyedia, buat key baru, cek tagihan |
+
+## 17. Test keamanan wajib
+
+Selain test di `docs/GUIDE.md` §12:
+
+- [ ] Mahasiswa tidak bisa membuka panel Filament (403).
+- [ ] Mahasiswa A tidak bisa membaca atau menyimpan ke sesi mahasiswa B (IDOR).
+- [ ] Pengajar yang bukan pengawas tidak bisa membuka kunci sesi.
+- [ ] Respons soal ke mahasiswa tidak mengandung `is_correct` maupun `explanation`.
+- [ ] Soal tidak bisa diambil sebelum sesi `active`.
+- [ ] Jawaban untuk `question_id` di luar layout sesi ditolak.
+- [ ] Jawaban dengan `question_option_id` dari soal lain ditolak.
+- [ ] Rate limit login dan token ujian berfungsi.
+- [ ] Field `score`/`role`/`is_correct` tidak bisa diubah lewat mass assignment.
+- [ ] Ekspor Excel meng-escape sel yang diawali `=`, `+`, `-`, `@`.
+- [ ] HTML berbahaya (`<script>`, `onerror=`) di isi soal tersanitasi.
+- [ ] Perubahan nilai setelah `final` tanpa alasan ditolak, dan perubahan yang sah tercatat di audit log.
+
+## 18. Melaporkan celah keamanan
+
+Kalau Anda menemukan celah keamanan, **jangan** membuka issue publik. Laporkan langsung ke:
+
+- Penanggung jawab: **[isi nama]**, Bagian Akademik Sekolah Dai
+- Kontak: **[isi email/WA]**
+
+Sertakan langkah reproduksi dan dampaknya. Laporan akan ditanggapi dalam 3 hari kerja.

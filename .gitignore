@@ -1,0 +1,9 @@
+# Sementara, sebelum Laravel dipasang. Gabungkan dengan .gitignore bawaan Laravel.
+.env
+.env.*
+!.env.example
+/vendor
+/node_modules
+/_laravel
+.DS_Store
+*.log
