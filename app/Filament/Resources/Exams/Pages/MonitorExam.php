@@ -2,15 +2,18 @@
 
 namespace App\Filament\Resources\Exams\Pages;
 
+use App\Enums\DeviceRequestStatus;
 use App\Enums\ExamStatus;
 use App\Enums\QuestionType;
 use App\Enums\SessionStatus;
 use App\Filament\Resources\Exams\ExamActions;
 use App\Filament\Resources\Exams\ExamResource;
+use App\Models\DeviceRequest;
 use App\Models\Exam;
 use App\Models\ExamSession;
 use App\Models\Student;
 use App\Services\ExamLifecycle;
+use App\Services\IntegrityService;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
@@ -80,10 +83,21 @@ class MonitorExam extends Page
         return $this->getRecord();
     }
 
-    /** Tombol kepala persis prototype: Lobi = Edit soal · Kembalikan ke Draf · Mulai ujian; Dibuka = Tutup pintu masuk · Akhiri ujian. */
+    /** Tombol kepala persis prototype: Lobi = Edit soal · Kembalikan ke Draf · Mulai ujian; Dibuka = Buka semua yang terkunci · Tutup pintu masuk · Akhiri ujian. */
     protected function getHeaderActions(): array
     {
+        $lockedCount = fn () => $this->exam()->sessions()->where('status', SessionStatus::Locked)->count();
+
         return [
+            Action::make('unlockAll')->label(fn () => 'Buka semua yang terkunci ('.$lockedCount().')')->color('gray')
+                ->visible(fn () => $this->exam()->status === ExamStatus::Open && $lockedCount() > 0 && Gate::allows('supervise', $this->exam()))
+                ->requiresConfirmation()
+                ->modalDescription('Semua siswa yang terkunci bisa melanjutkan. Pastikan Anda sudah memeriksa mereka di ruangan.')
+                ->action(function () {
+                    abort_unless(Gate::allows('supervise', $this->exam()), 403);
+                    $n = app(IntegrityService::class)->unlockAll($this->exam(), auth()->user());
+                    Notification::make()->success()->title("{$n} siswa dibuka kuncinya")->send();
+                }),
             Action::make('edit')->label('Edit soal')->color('gray')
                 ->visible(fn () => $this->exam()->status === ExamStatus::Ready && Gate::allows('update', $this->exam()))
                 ->url(fn () => ExamResource::getUrl('questions', ['record' => $this->exam()])),
@@ -101,6 +115,42 @@ class MonitorExam extends Page
     public function regenerateTokenAction(): Action
     {
         return ExamActions::regenerateToken()->record(fn () => $this->exam())->icon(null)->link()->size('sm');
+    }
+
+    public function unlockAction(): Action
+    {
+        return Action::make('unlock')->label('Buka kunci')->size('sm')->color('primary')
+            ->action(fn (array $arguments) => $this->onSession($arguments, fn (ExamSession $s) => app(IntegrityService::class)->unlock($s, auth()->user()), 'Kunci dibuka'));
+    }
+
+    public function approveDeviceAction(): Action
+    {
+        return Action::make('approveDevice')->label('Izinkan')->size('sm')->color('primary')
+            ->requiresConfirmation()
+            ->modalDescription('Perangkat baru mengambil alih sesi ini; perangkat lama tidak bisa dipakai lagi. Pastikan siswanya benar.')
+            ->action(fn (array $arguments) => $this->onDeviceRequest($arguments, fn ($r) => app(IntegrityService::class)->approveDevice($r, auth()->user()), 'Pindah perangkat diizinkan'));
+    }
+
+    public function rejectDeviceAction(): Action
+    {
+        return Action::make('rejectDevice')->label('Tolak')->size('sm')->color('gray')
+            ->action(fn (array $arguments) => $this->onDeviceRequest($arguments, fn ($r) => app(IntegrityService::class)->rejectDevice($r, auth()->user()), 'Permintaan ditolak'));
+    }
+
+    /** Permintaan harus milik sesi di ujian ini (cegah IDOR lewat argumen aksi). */
+    private function onDeviceRequest(array $arguments, callable $callback, string $success): void
+    {
+        abort_unless(Gate::allows('supervise', $this->exam()), 403);
+        $request = DeviceRequest::query()->whereKey($arguments['request'] ?? null)
+            ->whereIn('exam_session_id', $this->exam()->sessions()->select('id'))->first();
+        abort_if($request === null, 404);
+
+        try {
+            $callback($request);
+            Notification::make()->success()->title($success)->send();
+        } catch (InvalidArgumentException $e) {
+            Notification::make()->danger()->title('Tidak bisa dilakukan')->body($e->getMessage())->send();
+        }
     }
 
     public function addTenAction(): Action
@@ -173,6 +223,8 @@ class MonitorExam extends Page
         $sessions = $exam->sessions()
             ->withCount(['answers as answered_count' => fn ($q) => $q->whereNotNull('question_option_id')])
             ->get()->keyBy('student_id');
+        $pending = DeviceRequest::query()->where('status', DeviceRequestStatus::Pending)
+            ->whereIn('exam_session_id', $sessions->pluck('id'))->get()->keyBy('exam_session_id');
 
         $students = Student::query()
             ->where('cohort_id', $exam->cohort_id)
@@ -180,21 +232,26 @@ class MonitorExam extends Page
             ->orderBy('roll_number')
             ->get(['id', 'roll_number', 'name']);
 
-        $rows = $students->map(function (Student $st) use ($sessions, $now) {
+        $rows = $students->map(function (Student $st) use ($sessions, $pending, $now, $exam) {
             /** @var ExamSession|null $s */
             $s = $sessions->get($st->id);
             $status = $s?->status;
+            $request = $s ? $pending->get($s->id) : null;
 
             return [
                 'session_id' => $s?->id,
                 'roll' => $st->roll_number,
                 'name' => $st->name,
                 'status' => $status,
+                'request_id' => $request?->id,
+                'detail_url' => $s ? ExamResource::getUrl('student', ['record' => $exam, 'session' => $s->id]) : null,
                 'status_label' => match (true) {
+                    $request !== null => 'Minta pindah perangkat',
                     $status === SessionStatus::Locked && $s->locked_at !== null => 'Terkunci · '.$this->duration($s->locked_at->diffInSeconds($now)),
                     default => $status?->label() ?? 'Belum masuk',
                 },
-                'needs_action' => $status === SessionStatus::Locked,
+                'needs_action' => $status === SessionStatus::Locked || $request !== null,
+                'locked' => $status === SessionStatus::Locked,
                 'answered' => $s?->answered_count,
                 'lock_count' => $s?->lock_count ?? 0,
                 'joined_at' => $s?->joined_at?->setTimezone(config('app.display_timezone'))->format('H.i'),

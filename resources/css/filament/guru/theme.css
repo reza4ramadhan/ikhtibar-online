@@ -696,6 +696,7 @@
 }
 
 /* ---------- G-08: pil status, lonceng, tombol tomato-teks ---------- */
+.fi-btn.fi-color-gray.ik-danger-text,
 .fi-btn.ik-danger-text,
 .ik-btn.ik-danger-text {
     color: var(--ik-tomato-deep);

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Student;
 
+use App\Enums\LockReason;
 use App\Enums\QuestionType;
 use App\Enums\ResultVisibility;
 use App\Enums\SessionStatus;
@@ -12,11 +13,13 @@ use App\Models\Answer;
 use App\Models\ExamSession;
 use App\Models\Question;
 use App\Services\ExamLifecycle;
+use App\Services\IntegrityService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
@@ -25,7 +28,10 @@ use Illuminate\View\View;
  */
 class ExamController extends Controller
 {
-    public function __construct(private readonly ExamLifecycle $lifecycle) {}
+    public function __construct(
+        private readonly ExamLifecycle $lifecycle,
+        private readonly IntegrityService $integrity,
+    ) {}
 
     public function show(ExamSession $examSession): View
     {
@@ -52,12 +58,16 @@ class ExamController extends Controller
                 'deadlineAt' => $session->deadline_at?->toIso8601String(),
                 'serverNow' => CarbonImmutable::now()->toIso8601String(),
                 'lockAnswered' => $exam->lock_answered_questions,
+                'lockEnabled' => $exam->lock_enabled,
+                'lockNoteSent' => $session->status === SessionStatus::Locked && filled($session->openLock()?->student_note),
                 'storageKey' => 'ikhtibar:session:'.$session->id,
                 'urls' => [
                     'status' => route('student.exam.status', $session),
                     'questions' => route('student.exam.questions', $session),
                     'answers' => route('student.exam.answers', $session),
                     'submit' => route('student.exam.submit', $session),
+                    'lock' => route('student.exam.lock', $session),
+                    'note' => route('student.exam.note', $session),
                 ],
             ],
             'scoredCount' => $scoredCount,
@@ -192,6 +202,42 @@ class ExamController extends Controller
         }
 
         $this->lifecycle->submit($examSession, SubmitType::Manual);
+
+        return response()->json(['status' => $examSession->status->value]);
+    }
+
+    /**
+     * Browser melapor pemicu kunci (GUIDE §6). Bisa dari fetch atau navigator.sendBeacon (pagehide).
+     * Server yang memutuskan; jawaban hanya {status}.
+     */
+    public function lock(Request $request, ExamSession $examSession): JsonResponse
+    {
+        $data = $request->validate([
+            'reason' => ['required', 'string', Rule::in(LockReason::clientReasons())],
+            'client_time' => ['nullable', 'string', 'max:40'],
+        ]);
+
+        $this->integrity->lock($examSession, LockReason::from($data['reason']), [
+            'user_agent' => $request->userAgent(),
+            'client_time' => $data['client_time'] ?? null,
+        ]);
+
+        return response()->json(['status' => $examSession->fresh()->status->value]);
+    }
+
+    /** S-05 "Minta dibuka": alasan siswa (wajib, min. 5 karakter). */
+    public function note(Request $request, ExamSession $examSession): JsonResponse
+    {
+        $data = $request->validate(['note' => ['required', 'string', 'min:5', 'max:500']], [
+            'note.min' => 'Alasan minimal 5 karakter.',
+            'note.required' => 'Tulis alasan Anda keluar dari layar.',
+        ]);
+
+        try {
+            $this->integrity->submitNote($examSession, $data['note']);
+        } catch (\InvalidArgumentException $e) {
+            return response()->json(['status' => $examSession->status->value, 'message' => $e->getMessage()], 409);
+        }
 
         return response()->json(['status' => $examSession->status->value]);
     }

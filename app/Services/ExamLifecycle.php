@@ -121,6 +121,12 @@ class ExamLifecycle
         $session->deadline_at = $this->clock->deadlineFor($session->exam, $session->extra_minutes);
         $session->save();
 
+        // Tambahan waktu saat terkunci tercatat di kunci itu (log G-09: "Dibuka oleh … · +5 menit").
+        if ($session->status === SessionStatus::Locked && ($lock = $session->openLock())) {
+            $lock->extra_minutes_granted = ($lock->extra_minutes_granted ?? 0) + $minutes;
+            $lock->save();
+        }
+
         Audit::log('session.extra_minutes', $session, ['old' => $old, 'new' => $session->extra_minutes]);
     }
 

@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers\Student;
 
+use App\Enums\DeviceRequestStatus;
 use App\Exceptions\ExamEntryException;
 use App\Http\Controllers\Controller;
+use App\Models\DeviceRequest;
 use App\Models\Exam;
 use App\Models\ExamSession;
 use App\Models\Student;
 use App\Services\ExamLifecycle;
+use App\Services\IntegrityService;
 use App\Support\ExamDeviceCookie;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -19,7 +23,53 @@ class EntryController extends Controller
 {
     private const SESSION_KEY = 'student_entry_exam_id';
 
-    public function __construct(private readonly ExamLifecycle $lifecycle) {}
+    public function __construct(
+        private readonly ExamLifecycle $lifecycle,
+        private readonly IntegrityService $integrity,
+    ) {}
+
+    /** "Menunggu izin pengawas" setelah memilih nama yang sedang dipakai. */
+    public function waiting(Request $request, Exam $exam): View|RedirectResponse
+    {
+        [$session, $deviceRequest] = $this->pendingFor($request, $exam);
+        if ($session === null) {
+            return redirect()->route('student.enter');
+        }
+        if ($session->hasDeviceToken(ExamDeviceCookie::read($request, $exam->id)[1] ?? null)) {
+            return redirect()->route('student.exam', $session);
+        }
+
+        return view('student.waiting', [
+            'exam' => $exam->load('cohort:id,name'),
+            'student' => $session->student,
+            'statusUrl' => route('student.waiting.status', $exam),
+            'examUrl' => route('student.exam', $session),
+            'rejected' => $deviceRequest?->status === DeviceRequestStatus::Rejected,
+        ]);
+    }
+
+    /** Polling halaman menunggu: hanya {status}. */
+    public function waitingStatus(Request $request, Exam $exam): JsonResponse
+    {
+        [$session, $deviceRequest] = $this->pendingFor($request, $exam);
+        abort_if($session === null || $deviceRequest === null, 404);
+
+        return response()->json(['status' => $deviceRequest->status->value]);
+    }
+
+    /** Permintaan milik perangkat ini, dikenali dari cookie (sesi + token mentah). */
+    private function pendingFor(Request $request, Exam $exam): array
+    {
+        $parsed = ExamDeviceCookie::read($request, $exam->id);
+        $session = $parsed ? $exam->sessions()->with('student:id,roll_number,name')->find($parsed[0]) : null;
+        if ($session === null) {
+            return [null, null];
+        }
+        $deviceRequest = $session->deviceRequests()->latest('id')->get()
+            ->first(fn (DeviceRequest $r) => $r->hasDeviceToken($parsed[1]));
+
+        return $deviceRequest || $session->hasDeviceToken($parsed[1]) ? [$session, $deviceRequest] : [null, null];
+    }
 
     public function showCode(): View
     {
@@ -88,6 +138,20 @@ class EntryController extends Controller
         ]);
 
         $student = Student::query()->where('cohort_id', $exam->cohort_id)->find($data['student_id']);
+
+        // Nama sudah dipakai di perangkat lain: kirim permintaan izin ke pengawas (S-02, Fase 2).
+        $taken = $student ? $exam->sessions()->where('student_id', $student->id)->first() : null;
+        if ($taken !== null) {
+            try {
+                [, $token] = $this->integrity->requestDevice($taken, $request->ip(), $request->userAgent());
+            } catch (\InvalidArgumentException $e) {
+                return back()->withErrors(['student_id' => $e->getMessage()]);
+            }
+            $request->session()->forget(self::SESSION_KEY);
+
+            return redirect()->route('student.waiting', $exam)
+                ->withCookie(ExamDeviceCookie::make($taken, $token));
+        }
 
         try {
             if ($student === null) {

@@ -181,7 +181,8 @@ Rumus waktu: `deadline_at = min(exams.ends_at, exams.started_at + duration_minut
 | exam_session_id | FK exam_sessions | index(exam_session_id, unlocked_at) |
 | reason | enum `tab_hidden`,`window_blur`,`fullscreen_exit`,`page_hide`,`second_device`,`manual` | |
 | locked_at | timestamp | Waktu server |
-| student_note | string, nullable | Alasan yang ditulis siswa di layar terkunci (S-05) |
+| student_note | string(500), nullable | Alasan yang ditulis siswa di layar terkunci (S-05) |
+| student_note_at | timestamp, nullable | Saat siswa menekan "Minta dibuka" |
 | client_meta | json, nullable | User agent, waktu klien |
 | unlocked_by | FK users, nullable | |
 | unlocked_at | timestamp, nullable | |
@@ -197,7 +198,8 @@ Permintaan pindah perangkat: siswa memilih nama yang sudah dipakai di perangkat 
 |---|---|---|
 | exam_session_id | FK exam_sessions | |
 | device_token_hash | char(64) | Token perangkat baru (hash) |
-| status | enum `pending`,`approved`,`rejected` | |
+| status | enum `pending`,`approved`,`rejected` | index(exam_session_id, status) |
+| lock_event_id | FK lock_events, nullable | Kunci `second_device` yang dibuat oleh permintaan ini |
 | decided_by | FK users, nullable | |
 | decided_at | timestamp, nullable | |
 | ip_address | string(45), nullable | |

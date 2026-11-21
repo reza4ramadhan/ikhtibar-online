@@ -20,8 +20,8 @@
                 @forelse ($students as $s)
                     <label class="name-option" data-label="{{ $s['label'] }}" x-show="matches($el.dataset.label)">
                         <input type="radio" name="student_id" value="{{ $s['id'] }}" data-label="{{ $s['label'] }}"
-                               @disabled($s['taken']) @checked(old('student_id') == $s['id']) @change="select($event.target.dataset.label)">
-                        <span>{{ $s['label'] }} @if ($s['taken'])<small>sedang dipakai</small>@endif</span>
+                               @checked(old('student_id') == $s['id']) @change="select($event.target.dataset.label)">
+                        <span>{{ $s['label'] }} @if ($s['taken'])<small class="taken">sedang dipakai</small>@endif</span>
                     </label>
                 @empty
                     <p class="muted">Belum ada siswa di kelas ini. Hubungi pengawas.</p>
@@ -35,7 +35,7 @@
                 <span x-show="!selected" class="muted small">Pilih nama di atas.</span>
                 <button type="submit" class="btn btn-sage">Ya, ini saya</button>
             </div>
-            <p class="muted small">Nama yang sedang dipakai di perangkat lain tidak bisa dipilih. Kalau itu nama Anda, beri tahu pengawas.</p>
+            <p class="muted small">Memilih nama yang sedang dipakai di perangkat lain akan mengirim permintaan izin ke pengawas.</p>
         </form>
     </main>
 </div>

@@ -284,6 +284,10 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .done-icon { background: var(--sage); }
 
 .loading { text-align: center; color: var(--muted); padding: 40px 0; }
+.lock-form { display: flex; flex-direction: column; gap: 16px; }
+.lock-form .field { text-align: start; }
+.lock-form textarea { resize: vertical; }
+.name-option .taken { font-size: 12px; font-weight: 700; color: var(--muted); }
 
 @media (max-width: 900px) {
     .exam-layout { grid-template-columns: 1fr; }

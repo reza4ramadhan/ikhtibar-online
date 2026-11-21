@@ -133,14 +133,48 @@
             </div>
         </header>
         <div class="overlay-center">
+        {{-- S-05 Terkunci, persis frame canvas. --}}
         <div class="card card-narrow raised text-center">
             <div class="lock-icon" aria-hidden="true">
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
             </div>
             <h1 id="lock-title">Ujian terkunci</h1>
             <p class="muted">Anda keluar dari layar ujian. Soal disembunyikan sampai pengawas membuka kunci. Waktu tetap berjalan.</p>
-            <p class="small">Jawaban Anda aman. Tombol Kumpulkan tidak tersedia selama terkunci.</p>
+            <template x-if="!lockNoteSent">
+                <div class="lock-form">
+                    <label class="field text-start">Mengapa Anda keluar dari layar? (wajib, min. 5 karakter)
+                        <textarea class="input" rows="3" maxlength="500" x-model="lockNote"></textarea>
+                    </label>
+                    <p class="error" x-show="lockNoteError" x-text="lockNoteError" role="alert"></p>
+                    <button type="button" class="btn btn-sage btn-block" :disabled="sendingNote" @click="sendNote">Minta dibuka</button>
+                    <div class="notice inset"><strong>Setelah dikirim: “Menunggu pengawas…”</strong></div>
+                </div>
+            </template>
+            <template x-if="lockNoteSent">
+                <div class="notice inset" role="status" aria-live="polite"><strong>Menunggu pengawas…</strong><span class="muted">Pengawas akan datang ke meja Anda.</span></div>
+            </template>
+            <p class="small muted">Jawaban Anda aman. Tombol Kumpulkan tidak tersedia selama terkunci.</p>
         </div>
+        </div>
+    </div>
+
+    {{-- Sesi dipindahkan ke perangkat lain (G-08 "Izinkan") atau direset pengawas. --}}
+    <div class="overlay overlay-solid" x-show="view === 'moved'" x-cloak role="alertdialog" aria-modal="true" aria-labelledby="moved-title">
+        <div class="overlay-center">
+            <div class="card card-narrow raised text-center">
+                <h1 id="moved-title">Sesi dipindahkan</h1>
+                <p class="muted">Sesi ujian ini sekarang dipakai di perangkat lain atau sudah direset pengawas. Jawaban yang sudah tersimpan tetap aman.</p>
+                <p class="small">Kalau ini keliru, hubungi pengawas di ruangan.</p>
+            </div>
+        </div>
+    </div>
+
+    {{-- Setelah dibuka pengawas (desktop): klik untuk kembali ke layar penuh. --}}
+    <div class="overlay" x-show="resumeNeeded" x-cloak role="dialog" aria-modal="true" aria-labelledby="resume-title">
+        <div class="card card-narrow raised text-center">
+            <h2 id="resume-title">Kunci sudah dibuka pengawas</h2>
+            <p class="muted small">Ujian kembali ke layar penuh. Waktu tetap berjalan.</p>
+            <button type="button" class="btn btn-sage btn-block" @click="continueAfterUnlock">Lanjutkan ujian</button>
         </div>
     </div>
 

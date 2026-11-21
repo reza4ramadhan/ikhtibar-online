@@ -43,14 +43,21 @@
                                             —
                                         @endif
                                     </td>
-                                    <td>{{ $r['present'] ? $r['lock_count'] : '—' }}</td>
+                                    <td>
+                                        @if ($r['present'])
+                                            <a href="{{ \App\Filament\Resources\Exams\ExamResource::getUrl('student', ['record' => $exam, 'session' => $r['session']->id]) }}"
+                                               class="font-bold" title="Lihat log dan alasan">{{ $r['lock_count'] }}</a>
+                                        @else
+                                            —
+                                        @endif
+                                    </td>
                                     <td>{{ $r['status'] }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
                     </table>
                 </div>
-                <div class="text-xs ik-muted">✎ = ada nilai yang diperbaiki manual. Urut nomor absen. Klik nama siswa untuk memperbaiki nilainya.</div>
+                <div class="text-xs ik-muted">✎ = ada nilai yang diperbaiki manual. Urut nomor absen. Klik jumlah kunci untuk melihat log dan alasan; klik nama siswa untuk memperbaiki nilainya.</div>
             </div>
 
             <div class="flex flex-col gap-6">

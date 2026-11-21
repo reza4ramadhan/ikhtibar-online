@@ -84,6 +84,8 @@ Target deploy: **Hostinger shared hosting paket Business** (akun yang sama denga
 
 Keterbatasan yang sudah diterima (tidak perlu dikejar): HP kedua, screenshot, split-screen di sebagian Android.
 
+Terpasang (Fase 2): pemicu di `resources/js/exam.js` (`armLockTriggers`), endpoint `POST /ujian/{session}/kunci` (juga lewat `navigator.sendBeacon` saat `pagehide`) dan `POST /ujian/{session}/alasan`, logika di `App\Services\IntegrityService`. Setelah dibuka pengawas, siswa di desktop menekan "Lanjutkan ujian" untuk kembali ke layar penuh (browser mewajibkan klik). G-08 (Buka kunci, Buka semua, Izinkan/Tolak) dan G-09 (log kejadian dari `App\Services\SessionTimeline`).
+
 ## 7. Halaman ujian mahasiswa: ketahanan jaringan
 
 - Setiap jawaban langsung disimpan ke `localStorage` (key per sesi), lalu dikirim ke server.

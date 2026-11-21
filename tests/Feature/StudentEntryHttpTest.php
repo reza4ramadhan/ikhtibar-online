@@ -1,6 +1,8 @@
 <?php
 
+use App\Enums\DeviceRequestStatus;
 use App\Enums\SessionStatus;
+use App\Models\DeviceRequest;
 use App\Models\Exam;
 use App\Models\ExamSession;
 use App\Models\Student;
@@ -92,16 +94,16 @@ it('membuat sesi dan cookie perangkat saat siswa memilih nama', function () {
         ->and($session->status)->toBe(SessionStatus::Waiting);
 });
 
-it('menolak memilih nama yang sudah dipakai dari perangkat lain', function () {
+it('nama yang sudah dipakai tidak membuat sesi kedua; perangkat baru harus menunggu izin pengawas', function () {
     [$exam, $student] = readyExamWithStudent();
     app(ExamLifecycle::class)->join($exam, $student);
     $this->post('/masuk', ['code' => $exam->access_token]);
 
-    $this->from('/masuk/nama')->post('/masuk/nama', ['student_id' => $student->id])
-        ->assertRedirect('/masuk/nama')
-        ->assertSessionHasErrors('student_id');
+    $this->post('/masuk/nama', ['student_id' => $student->id])
+        ->assertRedirect(route('student.waiting', $exam));
 
-    expect(ExamSession::count())->toBe(1);
+    expect(ExamSession::count())->toBe(1)
+        ->and(DeviceRequest::sole()->status)->toBe(DeviceRequestStatus::Pending);
 });
 
 it('menolak siswa dari kelas lain walau id-nya dikirim manual', function () {

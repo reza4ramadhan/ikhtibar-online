@@ -70,5 +70,13 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('exam-status', fn (Request $request) => Limit::perMinute(40)
             ->by('status:'.$sessionKey($request)));
+
+        // Fase 2: laporan pemicu kunci dan alasan siswa (S-05).
+        RateLimiter::for('exam-lock', fn (Request $request) => Limit::perMinute(20)
+            ->by('lock:'.$sessionKey($request)));
+        RateLimiter::for('exam-note', fn (Request $request) => Limit::perMinute(10)
+            ->by('note:'.$sessionKey($request)));
+        RateLimiter::for('exam-device-wait', fn (Request $request) => Limit::perMinute(40)
+            ->by('devwait:'.$request->session()->getId()));
     }
 }

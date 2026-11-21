@@ -104,6 +104,15 @@ Alpine.data('examApp', () => ({
     submitting: false,
     submitError: '',
 
+    // Fase 2: kunci layar (GUIDE §6) dan S-05
+    lockNote: '',
+    lockNoteSent: false,
+    lockNoteError: '',
+    sendingNote: false,
+    resumeNeeded: false,
+    blurTimer: null,
+    wasFullscreen: false,
+
     init() {
         this.config = JSON.parse(this.$el.dataset.config);
         const stored = readStore(this.config.storageKey);
@@ -124,7 +133,107 @@ Alpine.data('examApp', () => ({
 
         this.$watch('pos', () => this.paintBody());
         this.$watch('items', () => this.paintBody());
+        this.lockNoteSent = !!this.config.lockNoteSent;
+        this.armLockTriggers();
         this.applyStatus(this.config.status);
+    },
+
+    // ---- kunci layar (GUIDE §6) ---------------------------------------------------
+
+    get isDesktop() {
+        return window.matchMedia('(pointer: fine)').matches;
+    },
+
+    armLockTriggers() {
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') this.triggerLock('tab_hidden');
+        });
+        // Debounce ±500 ms untuk mengurangi false positive (mis. notifikasi sesaat).
+        window.addEventListener('blur', () => {
+            clearTimeout(this.blurTimer);
+            this.blurTimer = setTimeout(() => {
+                if (!document.hasFocus()) this.triggerLock('window_blur');
+            }, 500);
+        });
+        window.addEventListener('focus', () => clearTimeout(this.blurTimer));
+        document.addEventListener('fullscreenchange', () => {
+            if (document.fullscreenElement) {
+                this.wasFullscreen = true;
+            } else if (this.wasFullscreen && this.isDesktop) {
+                this.wasFullscreen = false;
+                this.triggerLock('fullscreen_exit');
+            }
+        });
+        window.addEventListener('pagehide', () => this.triggerLock('page_hide', true));
+    },
+
+    triggerLock(reason, beacon = false) {
+        if (!this.config.lockEnabled || this.view !== 'working' || this.submitting) return;
+
+        // Kunci langsung aktif di browser: soal disembunyikan sebelum server menjawab.
+        this.view = 'locked';
+        this.confirming = false;
+        this.lockNoteSent = false;
+        this.lockNote = '';
+        this.lockNoteError = '';
+
+        const clientTime = new Date().toISOString();
+        if (beacon && navigator.sendBeacon) {
+            const form = new FormData();
+            form.append('_token', csrfToken());
+            form.append('reason', reason);
+            form.append('client_time', clientTime);
+            navigator.sendBeacon(this.config.urls.lock, form);
+        } else {
+            request(this.config.urls.lock, {
+                method: 'POST',
+                keepalive: true,
+                body: JSON.stringify({ reason, client_time: clientTime }),
+            })
+                .then((res) => {
+                    // Kunci dinonaktifkan untuk ujian ini / sesi sudah selesai: ikuti server.
+                    if (res.ok && res.data?.status && res.data.status !== 'locked') this.applyStatus(res.data.status);
+                })
+                .catch(() => {});
+        }
+        clearTimeout(this.pollTimer);
+        this.pollTimer = setTimeout(() => this.checkStatus(), LOCKED_POLL_MS);
+    },
+
+    get noteTooShort() {
+        return this.lockNote.trim().length < 5;
+    },
+
+    async sendNote() {
+        if (this.noteTooShort || this.sendingNote) {
+            this.lockNoteError = 'Alasan minimal 5 karakter.';
+            return;
+        }
+        this.sendingNote = true;
+        this.lockNoteError = '';
+        try {
+            const res = await request(this.config.urls.note, { method: 'POST', body: JSON.stringify({ note: this.lockNote.trim() }) });
+            if (res.ok) {
+                this.lockNoteSent = true;
+            } else if (res.status === 409 && res.data?.status) {
+                this.applyStatus(res.data.status);
+            } else {
+                this.lockNoteError = res.data?.message ?? 'Gagal mengirim. Coba lagi.';
+            }
+        } catch {
+            this.lockNoteError = 'Koneksi terputus. Coba lagi.';
+        } finally {
+            this.sendingNote = false;
+        }
+    },
+
+    /** Setelah dibuka pengawas: di desktop, masuk layar penuh lagi lewat klik (aturan browser). */
+    continueAfterUnlock() {
+        this.resumeNeeded = false;
+        const el = document.documentElement;
+        if (this.isDesktop && el.requestFullscreen && !document.fullscreenElement) {
+            el.requestFullscreen().catch(() => {});
+        }
     },
 
     // ---- status dari server ----------------------------------------------------
@@ -150,7 +259,9 @@ Alpine.data('examApp', () => ({
         // active
         this.started = true;
         if (this.items.length > 0) {
+            if (this.view === 'locked' && this.config.lockEnabled && this.isDesktop) this.resumeNeeded = true;
             this.view = 'working';
+            this.paintBody();
             this.flush();
         } else if (this.resume) {
             this.resume = false;
@@ -167,6 +278,10 @@ Alpine.data('examApp', () => ({
                 this.applyStatus(res.data.status);
                 return;
             }
+            if (res.status === 403) {
+                this.handleRejection(403);
+                return;
+            }
         } catch {
             // jaringan putus: coba lagi
         }
@@ -175,6 +290,13 @@ Alpine.data('examApp', () => ({
     },
 
     handleRejection(status) {
+        // 403: sesi ini sudah dipindahkan ke perangkat lain (atau direset pengawas).
+        if (status === 403) {
+            clearTimeout(this.pollTimer);
+            clearTimeout(this.retryTimer);
+            this.view = 'moved';
+            return;
+        }
         if (status === 423) this.applyStatus('locked');
         else if (status === 409 || status === 410) this.checkStatus();
     },
@@ -462,7 +584,7 @@ Alpine.data('examApp', () => ({
                 this.saveFailed = false;
                 this.backoffMs = 2000;
                 if (res.data) this.syncClock(res.data.deadline_at, res.data.now);
-            } else if ([409, 410, 423].includes(res.status)) {
+            } else if ([403, 409, 410, 423].includes(res.status)) {
                 this.handleRejection(res.status);
             } else {
                 this.retryLater();
@@ -616,6 +738,33 @@ Alpine.data('previewApp', () => ({
     },
     next() {
         this.go(this.pos + 1);
+    },
+}));
+
+/** Menunggu izin pindah perangkat (S-02 → G-08 "Izinkan / Tolak"). */
+Alpine.data('deviceWait', () => ({
+    state: 'pending',
+
+    init() {
+        this.state = this.$el.dataset.rejected === '1' ? 'rejected' : 'pending';
+        if (this.state === 'pending') this.poll();
+    },
+
+    async poll() {
+        try {
+            const res = await request(this.$el.dataset.statusUrl);
+            if (res.ok && res.data?.status === 'approved') {
+                window.location = this.$el.dataset.examUrl;
+                return;
+            }
+            if (res.ok && res.data?.status === 'rejected') {
+                this.state = 'rejected';
+                return;
+            }
+        } catch {
+            // jaringan putus: coba lagi
+        }
+        setTimeout(() => this.poll(), 3000);
     },
 }));
 

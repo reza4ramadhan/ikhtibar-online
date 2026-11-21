@@ -70,7 +70,8 @@ Di luar cakupan (sudah diterima): HP kedua, screenshot, kamera, split-screen And
 - Waktu yang dipakai **selalu waktu server**. `client_saved_at` hanya untuk debugging dan tidak memengaruhi keabsahan.
 - Tidak ada masa tenggang setelah `deadline_at`. Yang dinilai adalah jawaban yang sudah tersimpan di server.
 - `device_token`: 32 byte acak (`random_bytes`), dibuat saat siswa memilih nama. Dikirim ke browser sebagai cookie `HttpOnly`, `Secure`, `SameSite=Strict`, sehingga tidak bisa dibaca JavaScript. Yang disimpan di DB hanya hash SHA-256-nya, dan perbandingan memakai `hash_equals`.
-- Nama yang sudah punya sesi tidak bisa dipilih lagi. Perangkat baru hanya bisa mengambil alih sesi lewat persetujuan pengawas (`device_requests`, Fase 2).
+- Nama yang sudah punya sesi tidak membuat sesi kedua. Perangkat baru hanya bisa mengambil alih sesi lewat persetujuan pengawas (`device_requests`, DECISIONS #17); selama menunggu, sesi yang berjalan dikunci `second_device`.
+- Laporan pemicu kunci dari browser hanya menerima alasan `tab_hidden`, `window_blur`, `fullscreen_exit`, `page_hide`; `second_device` dan `manual` hanya dibuat server. Buka kunci hanya oleh pengawas ujian itu (`ExamPolicy::supervise`), dan sesi yang sudah lewat `deadline_at` tidak bisa dihidupkan lagi.
 - Daftar nama di S-02 hanya berisi nomor absen dan nama, tanpa nomor induk atau data lain.
 - Kode ujian (`access_token`) adalah satu-satunya gerbang masuk: hanya berlaku saat ujian `ready`/`open` dan `entry_open = true`, dan bisa dibuat ulang oleh pengawas. Rate limit di §9.
 - Endpoint status (polling di lobi dan saat terkunci) hanya mengembalikan `{status, deadline_at, now}`, tanpa data lain. `now` (waktu server) dipakai browser untuk mengoreksi selisih jam perangkat.
@@ -121,6 +122,9 @@ Di luar cakupan (sudah diterima): HP kedua, screenshot, kamera, split-screen And
 | Pilih nama | 10/menit | session browser |
 | Simpan jawaban | 120/menit | sesi |
 | Status (polling di lobi / saat terkunci) | 40/menit | sesi |
+| Lapor pemicu kunci | 20/menit | sesi |
+| Alasan "Minta dibuka" (S-05) | 10/menit | sesi |
+| Polling "Menunggu izin pengawas" | 40/menit | session browser |
 | Heartbeat | (digabung dengan simpan jawaban: request simpan kosong tiap 25 detik) | sesi |
 | Monitoring pengawas | 30/menit | user — **belum ditegakkan**: halaman memakai polling Livewire (`/livewire/update`) yang dipakai bersama semua halaman panel |
 | Upload PDF impor AI | 10/jam | user |
@@ -206,20 +210,20 @@ Gunakan `RateLimiter::for()` di `AppServiceProvider` dengan nama limiter yang je
 
 Selain test di `docs/GUIDE.md` §12:
 
-- [ ] Tanpa login pengajar/admin, panel Filament tidak bisa dibuka.
-- [ ] Token perangkat sesi A tidak bisa membaca atau menyimpan ke sesi B (IDOR).
-- [ ] Nama yang sudah punya sesi tidak bisa dipilih dari perangkat lain.
-- [ ] Kode ujian ditolak saat ujian `draft`/`closed` atau pintu masuk ditutup.
-- [ ] Pengajar yang bukan pengawas tidak bisa membuka kunci sesi.
-- [ ] Respons soal ke mahasiswa tidak mengandung `is_correct` maupun `explanation`.
-- [ ] Soal tidak bisa diambil sebelum sesi `active`.
-- [ ] Jawaban untuk `question_id` di luar layout sesi ditolak.
-- [ ] Jawaban dengan `question_option_id` dari soal lain ditolak.
-- [ ] Rate limit login dan kode ujian berfungsi.
-- [ ] Field `score`/`role`/`is_correct` tidak bisa diubah lewat mass assignment.
-- [ ] Ekspor Excel meng-escape sel yang diawali `=`, `+`, `-`, `@`.
-- [ ] HTML berbahaya (`<script>`, `onerror=`) di isi soal tersanitasi.
-- [ ] Perubahan nilai setelah `final` tanpa alasan ditolak, dan perubahan yang sah tercatat di audit log.
+- [x] Tanpa login pengajar/admin, panel Filament tidak bisa dibuka. (`GuruPanelTest`)
+- [x] Token perangkat sesi A tidak bisa membaca atau menyimpan ke sesi B (IDOR). (`StudentExamHttpTest`)
+- [x] Nama yang sudah punya sesi tidak membuat sesi kedua; perangkat lain harus menunggu izin pengawas dan sesi terkunci `second_device`. (`IntegrityTest`, `StudentEntryHttpTest`)
+- [x] Kode ujian ditolak saat ujian `draft`/`closed` atau pintu masuk ditutup. (`ExamEntryTest`)
+- [x] Pengajar yang bukan pengawas tidak bisa membuka kunci sesi. (`IntegrityTest`)
+- [x] Respons soal ke mahasiswa tidak mengandung `is_correct` maupun `explanation`. (`StudentExamHttpTest`)
+- [x] Soal tidak bisa diambil sebelum sesi `active`. (`StudentExamHttpTest`)
+- [x] Jawaban untuk `question_id` di luar layout sesi ditolak. (`StudentExamHttpTest`)
+- [x] Jawaban dengan `question_option_id` dari soal lain ditolak. (`StudentExamHttpTest`)
+- [x] Rate limit login dan kode ujian berfungsi. (`GuruPanelTest`, `StudentEntryHttpTest`)
+- [x] Field `score`/`role`/`is_correct` tidak bisa diubah lewat mass assignment. (`QuestionIntegrityTest`)
+- [x] Ekspor Excel menulis teks sebagai string eksplisit, jadi sel yang diawali `=`, `+`, `-`, `@` tidak menjadi formula. (`ResultsTest`)
+- [x] HTML berbahaya (`<script>`, `onerror=`) di isi soal tersanitasi. (`PrototypeAlignmentTest`)
+- [x] Perubahan nilai setelah `final` tanpa alasan ditolak, dan perubahan yang sah tercatat di audit log. (`ResultsTest`)
 
 ## 18. Melaporkan celah keamanan
 

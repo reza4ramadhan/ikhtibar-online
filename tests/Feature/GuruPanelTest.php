@@ -2,6 +2,7 @@
 
 use App\Enums\ExamStatus;
 use App\Enums\SessionStatus;
+use App\Filament\Pages\Auth\Login;
 use App\Filament\Resources\Exams\ExamResource;
 use App\Filament\Resources\Exams\Pages\ListExams;
 use App\Filament\Resources\Exams\Pages\MonitorExam;
@@ -89,4 +90,21 @@ it('memulai ujian dari lobi lewat tombol Mulai ujian', function () {
 
     expect($exam->fresh()->status)->toBe(ExamStatus::Open)
         ->and($session->fresh()->status)->toBe(SessionStatus::Active);
+});
+
+it('membatasi percobaan login guru (SECURITY §9)', function () {
+    auth()->logout();
+    $user = User::factory()->withMfa()->create(['email' => 'target@demo.test']);
+
+    foreach (range(1, 5) as $i) {
+        Livewire::test(Login::class)
+            ->fillForm(['email' => 'target@demo.test', 'password' => 'salah-'.$i])
+            ->call('authenticate')->assertHasFormErrors(['email']);
+    }
+
+    Livewire::test(Login::class)
+        ->fillForm(['email' => 'target@demo.test', 'password' => 'salah-lagi'])
+        ->call('authenticate')
+        ->assertNotified();
+    expect(auth()->check())->toBeFalse();
 });

@@ -63,6 +63,22 @@ class ExamSession extends Model
         return $this->hasMany(Answer::class);
     }
 
+    public function lockEvents(): HasMany
+    {
+        return $this->hasMany(LockEvent::class)->orderBy('locked_at');
+    }
+
+    /** Kunci yang sedang aktif (belum dibuka). */
+    public function openLock(): ?LockEvent
+    {
+        return $this->lockEvents()->whereNull('unlocked_at')->latest('locked_at')->first();
+    }
+
+    public function deviceRequests(): HasMany
+    {
+        return $this->hasMany(DeviceRequest::class);
+    }
+
     /** Membandingkan token mentah dari cookie dengan hash tersimpan (SECURITY §5). */
     public function hasDeviceToken(?string $rawToken): bool
     {

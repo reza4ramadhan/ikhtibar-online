@@ -75,6 +75,10 @@ Mengikuti prototype S-04 ("Pilihan ganda · bobot 2"). Bobot bukan rahasia dan m
 **Status:** Diterima (2026-11-21)
 `questions.body` adalah HTML yang disanitasi dengan allowlist (`App\Support\QuestionHtml`, memakai `symfony/html-sanitizer`) saat disimpan dan lagi saat ditampilkan. Diizinkan: `p[dir]`, `br`, `b/strong`, `i/em`, `img[src,alt]` dengan `src` hanya dari `/media/soal/{exam}/{nama acak}`. Setiap paragraf diberi `dir` eksplisit. Tempel dari Word dimasukkan sebagai teks biasa (Arab & harakat tetap). Gambar: PNG/JPG/WebP ≤ 2 MB, disimpan di disk privat, hanya diberikan kepada guru ber-MFA yang berhak atau perangkat siswa dengan sesi aktif. Halaman siswa memasang isi lewat kode (build CSP Alpine melarang `x-html`).
 
+### #17 — Pindah perangkat lewat izin pengawas
+**Status:** Diterima (2026-11-21)
+Mengikuti prototype S-02/G-08. Nama yang sedang dipakai tetap bisa dipilih (ditandai "sedang dipakai"). Memilihnya membuat `device_requests` (status `pending`) dan perangkat baru menunggu di "Menunggu izin pengawas". Kalau sesi sedang berjalan, sesi langsung dikunci dengan alasan `second_device` (GUIDE §5 aturan 5). Di G-08 pengawas memilih **Izinkan** (hash token sesi diganti dengan token perangkat baru; perangkat lama mendapat 403 dan layar "Sesi dipindahkan") atau **Tolak** (permintaan ditolak; kunci `second_device` dari permintaan itu dilepas karena pengawas sudah memeriksa). Semua keputusan tercatat di audit log.
+
 ---
 
 ## Pertanyaan terbuka

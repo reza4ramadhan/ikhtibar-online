@@ -9,6 +9,7 @@ use App\Filament\Resources\Exams\Pages\EditExamSettings;
 use App\Filament\Resources\Exams\Pages\ExamResults;
 use App\Filament\Resources\Exams\Pages\ListExams;
 use App\Filament\Resources\Exams\Pages\MonitorExam;
+use App\Filament\Resources\Exams\Pages\StudentDetail;
 use App\Filament\Resources\Exams\Schemas\ExamForm;
 use App\Filament\Resources\Exams\Tables\ExamsTable;
 use App\Models\Exam;
@@ -86,6 +87,7 @@ class ExamResource extends Resource
             'settings' => EditExamSettings::route('/{record}/setelan'),
             'monitor' => MonitorExam::route('/{record}/monitor'),
             'results' => ExamResults::route('/{record}/hasil'),
+            'student' => StudentDetail::route('/{record}/siswa/{session}'),
         ];
     }
 }

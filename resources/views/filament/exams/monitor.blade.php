@@ -1,7 +1,7 @@
 {{-- G-08 Lobi (Siap) dan Monitoring (Dibuka), mengikuti frame canvas. --}}
 @php
     $isLobby = $exam->status === \App\Enums\ExamStatus::Ready;
-    $pill = fn ($status) => match ($status) {
+    $pill = fn ($row) => $row['request_id'] ? 'ik-pill-bad' : match ($row['status']) {
         \App\Enums\SessionStatus::Locked => 'ik-pill-bad',
         \App\Enums\SessionStatus::Active => 'ik-pill-ok',
         default => 'ik-pill-info',
@@ -40,7 +40,7 @@
                         @endif
                     </div>
                     @unless ($isLobby)
-                        <div class="text-[13px] ik-muted">Baris yang perlu tindakan selalu di atas. Menu ⋯: +10 menit, Paksa kumpul, Reset sesi.</div>
+                        <div class="text-[13px] ik-muted">Baris yang perlu tindakan selalu di atas. Menu ⋯: +10 menit, Paksa kumpul, Reset sesi, Detail.</div>
                     @endunless
                     <div class="overflow-x-auto">
                         <table class="ik-table">
@@ -60,7 +60,7 @@
                                     <tr wire:key="row-{{ $row['roll'] }}-{{ $row['session_id'] }}">
                                         <td>{{ $row['roll'] }}</td>
                                         <td><strong>{{ $row['name'] }}</strong></td>
-                                        <td><span class="ik-pill {{ $pill($row['status']) }}">{{ $row['status_label'] }}</span></td>
+                                        <td><span class="ik-pill {{ $pill($row) }}">{{ $row['status_label'] }}</span></td>
                                         @if ($isLobby)
                                             <td>{{ $row['joined_at'] ? 'masuk '.$row['joined_at'] : '—' }}</td>
                                         @else
@@ -73,10 +73,14 @@
                                         @endif
                                         <td>
                                             <div class="flex justify-end items-center gap-2">
-                                                @if ($row['needs_action'])
+                                                @if ($row['request_id'])
+                                                    {{ ($this->approveDeviceAction)(['request' => $row['request_id']]) }}
+                                                    {{ ($this->rejectDeviceAction)(['request' => $row['request_id']]) }}
+                                                @elseif ($row['locked'])
+                                                    {{ ($this->unlockAction)(['session' => $row['session_id']]) }}
                                                     {{ ($this->addTimeAction)(['session' => $row['session_id']]) }}
                                                 @endif
-                                                @if ($row['running'] || $row['resettable'])
+                                                @if ($row['session_id'] && ! $row['request_id'])
                                                     <x-filament::dropdown placement="bottom-end">
                                                         <x-slot name="trigger">
                                                             <button type="button" class="ik-btn" aria-label="Menu {{ $row['name'] }}">⋯</button>
@@ -89,6 +93,7 @@
                                                             @if ($row['resettable'])
                                                                 <x-filament::dropdown.list.item wire:click="mountAction('resetSession', { session: {{ $row['session_id'] }} })" color="danger">Reset sesi</x-filament::dropdown.list.item>
                                                             @endif
+                                                            <x-filament::dropdown.list.item tag="a" :href="$row['detail_url']">Detail</x-filament::dropdown.list.item>
                                                         </x-filament::dropdown.list>
                                                     </x-filament::dropdown>
                                                 @endif
