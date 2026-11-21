@@ -33,7 +33,7 @@ Lihat `docs/DECISIONS.md` #10–#12 untuk alasan model ini (siswa tanpa akun, lo
 | is_active | boolean, default true | |
 | last_login_at | timestamp, nullable | |
 
-Kolom MFA mengikuti kebutuhan fitur MFA Filament/paket 2FA yang dipilih.
+Kolom MFA (MFA bawaan Filament, SECURITY §3): `app_authentication_secret` (text, nullable, terenkripsi) dan `app_authentication_recovery_codes` (text, nullable, terenkripsi).
 
 ### cohorts (kelas / angkatan)
 | Kolom | Tipe | Catatan |
@@ -221,7 +221,7 @@ Permintaan pindah perangkat: siswa memilih nama yang sudah dipakai di perangkat 
 ## Audit
 
 ### activity_log
-Dibuat oleh paket `spatie/laravel-activitylog` (lihat `docs/SECURITY.md` §7). Mencatat perubahan nilai, pengaturan ujian, soal, peran user, buka kunci, dan ekspor. Tabel ini tidak bisa diubah atau dihapus dari aplikasi.
+Dibuat oleh paket `spatie/laravel-activitylog` v5 (lihat `docs/SECURITY.md` §7), dimigrasikan di Fase 1. Ditulis lewat `App\Support\Audit::log()` dengan `log_name = audit`; `properties` berisi nilai lama/baru, alasan, dan IP. Mencatat perubahan nilai, pengaturan ujian, soal, peran user, buka kunci, dan ekspor. Tabel ini tidak bisa diubah atau dihapus dari aplikasi.
 
 ## Tabel bawaan Laravel yang dipakai
 

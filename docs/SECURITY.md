@@ -37,7 +37,7 @@ Di luar cakupan (sudah diterima): HP kedua, screenshot, kamera, split-screen And
 ## 3. Autentikasi
 
 - Password di-hash dengan hasher bawaan Laravel (bcrypt/argon2). Jangan pernah menyimpan atau me-log password mentah.
-- **Admin dan pengajar wajib MFA** (TOTP). Gunakan MFA bawaan Filament kalau tersedia di versi yang dipasang; kalau tidak, pakai paket 2FA yang terawat. Verifikasi saat instalasi.
+- **Admin dan pengajar wajib MFA** (TOTP). Terpasang: MFA bawaan Filament 5 (`AppAuthentication`, dengan kode pemulihan), diwajibkan di panel `/guru` (`isRequired: true`). Admin bisa mereset MFA akun lain dari menu Akun guru.
 - **Siswa tidak punya akun dan password** (DECISIONS #10). Siswa masuk dengan kode ujian lalu memilih nama; identitasnya adalah `device_token` sesi (§5). Semua aturan password di bawah hanya untuk admin dan pengajar.
 - Panjang password minimal 10 karakter, dicek dengan `Password::defaults()` termasuk `uncompromised()`.
 - Regenerasi session saat login (`$request->session()->regenerate()`) dan invalidasi saat logout.
@@ -115,13 +115,13 @@ Di luar cakupan (sudah diterima): HP kedua, screenshot, kamera, split-screen And
 
 | Endpoint | Batas | Kunci |
 |---|---|---|
-| Login | 5/menit | username + IP |
+| Login | 5/menit | bawaan halaman login Filament |
 | Input kode ujian | 10/menit per session browser, 120/menit per IP | session, IP (satu kelas berbagi IP WiFi yang sama) |
 | Pilih nama | 10/menit | session browser |
 | Simpan jawaban | 120/menit | sesi |
 | Status (polling di lobi / saat terkunci) | 40/menit | sesi |
 | Heartbeat | (digabung dengan simpan jawaban: request simpan kosong tiap 25 detik) | sesi |
-| Monitoring pengawas | 30/menit | user |
+| Monitoring pengawas | 30/menit | user — **belum ditegakkan**: halaman memakai polling Livewire (`/livewire/update`) yang dipakai bersama semua halaman panel |
 | Upload PDF impor AI | 10/jam | user |
 | Reset password | 3/jam | user |
 

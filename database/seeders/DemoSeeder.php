@@ -19,6 +19,8 @@ use Illuminate\Support\Facades\Hash;
  */
 class DemoSeeder extends Seeder
 {
+    public const DEMO_MFA_SECRET = 'JBSWY3DPEHPK3PXP';
+
     public function run(): void
     {
         if (app()->isProduction()) {
@@ -30,6 +32,8 @@ class DemoSeeder extends Seeder
         $teacher = new User(['name' => 'Ustadz Demo', 'email' => 'guru@demo.test', 'password' => Hash::make('password-demo-123')]);
         $teacher->role = UserRole::Pengajar;
         $teacher->save();
+        // Secret MFA tetap HANYA untuk demo lokal, supaya bisa login tanpa memindai QR.
+        $teacher->saveAppAuthenticationSecret(self::DEMO_MFA_SECRET);
 
         $cohort = new Cohort(['name' => 'Kelas 12-A', 'academic_year' => '2026-2027']);
         $cohort->created_by = $teacher->id;
@@ -66,7 +70,8 @@ class DemoSeeder extends Seeder
         $exam->status = ExamStatus::Ready;
         $exam->save();
 
-        $this->command?->info('Demo siap: buka /masuk, kode ujian DEMO23.');
+        $this->command?->info('Demo siap. Siswa: /masuk, kode DEMO23. Guru: /guru, guru@demo.test / password-demo-123,');
+        $this->command?->info('kode MFA: php artisan tinker --execute="echo (new PragmaRX\\Google2FA\\Google2FA)->getCurrentOtp(\''.self::DEMO_MFA_SECRET.'\');"');
     }
 
     /** @param  array<string, bool>  $options */

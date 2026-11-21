@@ -140,7 +140,16 @@ Selesaikan dan uji satu fase sebelum masuk fase berikutnya.
 
 Sebelum dipakai ujian sungguhan: **uji beban** dengan ±40 akun simulasi di hosting, lalu pantau Resource Usage di hPanel.
 
-## 13. Konvensi
+## 13. Panel guru (Filament)
+
+- Panel di `/guru` (`App\Providers\Filament\GuruPanelProvider`), untuk admin dan pengajar. Warna dari token design system (shade 600 = warna token); jangan memakai `Color::hex()` karena saturasinya dinaikkan.
+- Aksi status ujian ada di satu tempat: `App\Filament\Resources\Exams\ExamActions`, yang memanggil `ExamLifecycle`.
+- Soal disimpan lewat `ExamQuestionWriter`, bukan relationship repeater Filament, karena repeater menyimpan lewat mass assignment dan `is_correct` sengaja tidak fillable.
+- **Jebakan Filament**: parameter closure disuntik berdasarkan **nama** (`$query`, `$record`, `$data`, `$state`, `$get`, ...). Nama lain (mis. `$q`) membuat Filament membuat objek baru dari container, misalnya `Builder` tanpa model.
+- Kelas Tailwind di view kustom (`resources/views/filament/**`) dikompilasi lewat tema `resources/css/filament/guru/theme.css`; jalankan `npm run build` setelah mengubahnya.
+- Deploy: jalankan `php artisan filament:upgrade` (menyalin aset Filament ke `public/`).
+
+## 14. Konvensi
 
 - Nama kode (kelas, tabel, kolom) dalam bahasa Inggris. Teks UI dalam Bahasa Indonesia.
 - Otorisasi lewat Policy dan Gate; jangan cek peran langsung di controller.
@@ -148,7 +157,7 @@ Sebelum dipakai ujian sungguhan: **uji beban** dengan ±40 akun simulasi di host
 - Jangan menambah dependency besar tanpa alasan yang ditulis di PR atau commit.
 - Jangan menjalankan migrasi destruktif (`migrate:fresh`) di produksi.
 
-## 14. Keputusan yang masih terbuka
+## 15. Keputusan yang masih terbuka
 
 - Format impor SIATA (perlu dicek apakah SIATA bisa impor Excel).
 - Apakah nilai boleh langsung ditampilkan ke mahasiswa setelah submit (default: tidak; diatur per ujian).

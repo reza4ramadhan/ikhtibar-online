@@ -11,6 +11,8 @@ use App\Models\Exam;
 use App\Models\ExamSession;
 use App\Models\Question;
 use App\Models\Student;
+use App\Models\User;
+use App\Support\Audit;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +24,7 @@ class ExamLifecycle
     public function __construct(
         private readonly ExamClock $clock,
         private readonly ScoringService $scoring,
+        private readonly ExamReadiness $readiness,
     ) {}
 
     /** Kode ujian → exam yang sedang menerima siswa, atau null. */
@@ -91,6 +94,8 @@ class ExamLifecycle
                 ->where('status', SessionStatus::Waiting)
                 ->get()
                 ->each(fn (ExamSession $s) => $this->activate($s->setRelation('exam', $exam)));
+
+            Audit::log('exam.started', $exam);
         });
     }
 
@@ -111,9 +116,12 @@ class ExamLifecycle
             throw new InvalidArgumentException('Tambahan waktu harus 1–120 menit.');
         }
 
+        $old = $session->extra_minutes;
         $session->extra_minutes += $minutes;
         $session->deadline_at = $this->clock->deadlineFor($session->exam, $session->extra_minutes);
         $session->save();
+
+        Audit::log('session.extra_minutes', $session, ['old' => $old, 'new' => $session->extra_minutes]);
     }
 
     public function submit(ExamSession $session, SubmitType $type): void
@@ -179,6 +187,128 @@ class ExamLifecycle
             $exam->entry_open = false;
             $exam->closed_at = CarbonImmutable::now();
             $exam->save();
+
+            Audit::log('exam.closed', $exam);
+        });
+    }
+
+    /** "Buka lobi" (G-06): hanya kalau cek kelengkapan lolos. */
+    public function openLobby(Exam $exam): void
+    {
+        if ($exam->status !== ExamStatus::Draft) {
+            throw new InvalidArgumentException('Lobi hanya bisa dibuka dari status Draf.');
+        }
+        if ($problems = $this->readiness->problems($exam)) {
+            throw new InvalidArgumentException('Ujian belum lengkap: '.implode('; ', $problems));
+        }
+
+        $exam->status = ExamStatus::Ready;
+        $exam->entry_open = true;
+        $exam->save();
+        Audit::log('exam.lobby_opened', $exam);
+    }
+
+    /** "Kembalikan ke Draf" dari lobi. Siswa yang sudah di lobi tetap menunggu. */
+    public function backToDraft(Exam $exam): void
+    {
+        if ($exam->status !== ExamStatus::Ready) {
+            throw new InvalidArgumentException('Hanya ujian berstatus Siap yang bisa dikembalikan ke Draf.');
+        }
+
+        $exam->status = ExamStatus::Draft;
+        $exam->save();
+        Audit::log('exam.back_to_draft', $exam);
+    }
+
+    public function setEntryOpen(Exam $exam, bool $open): void
+    {
+        $exam->entry_open = $open;
+        $exam->save();
+        Audit::log($open ? 'exam.entry_opened' : 'exam.entry_closed', $exam);
+    }
+
+    /** Kode baru (mis. kode lama tersebar ke luar ruangan). */
+    public function regenerateAccessToken(Exam $exam): string
+    {
+        $exam->access_token = Exam::generateAccessToken();
+        $exam->save();
+        Audit::log('exam.token_regenerated', $exam);
+
+        return $exam->access_token;
+    }
+
+    /** "Paksa kumpul" satu siswa (G-09). */
+    public function forceSubmit(ExamSession $session): void
+    {
+        if (! in_array($session->status, [SessionStatus::Active, SessionStatus::Locked], true)) {
+            throw new InvalidArgumentException('Sesi ini tidak sedang berjalan.');
+        }
+
+        $this->submit($session, SubmitType::Forced);
+        Audit::log('session.force_submitted', $session);
+    }
+
+    /**
+     * "Reset sesi": siswa bisa memilih namanya lagi (mis. HP mati, ganti perangkat).
+     * Jawaban ikut terhapus, jadi hanya untuk sesi yang belum dikumpulkan; tercatat di audit.
+     */
+    public function resetSession(ExamSession $session, string $reason): void
+    {
+        if ($session->status->isFinished()) {
+            throw new InvalidArgumentException('Sesi yang sudah dikumpulkan tidak bisa direset.');
+        }
+
+        DB::transaction(function () use ($session, $reason) {
+            Audit::log('session.reset', $session, [
+                'student_id' => $session->student_id,
+                'status' => $session->status->value,
+                'answers' => $session->answers()->count(),
+            ], $reason);
+            $session->answers()->delete();
+            $session->delete();
+        });
+    }
+
+    public function archive(Exam $exam): void
+    {
+        if ($exam->status !== ExamStatus::Closed) {
+            throw new InvalidArgumentException('Hanya ujian yang sudah ditutup yang bisa diarsipkan.');
+        }
+
+        $exam->status = ExamStatus::Archived;
+        $exam->save();
+        Audit::log('exam.archived', $exam);
+    }
+
+    /** "Duplikat": ujian baru berstatus Draf dengan setelan dan soal yang sama. */
+    public function duplicate(Exam $exam, User $author): Exam
+    {
+        return DB::transaction(function () use ($exam, $author) {
+            $copy = $exam->replicate([
+                'access_token', 'status', 'entry_open', 'started_at', 'closed_at', 'results_released_at',
+            ]);
+            $copy->title = $exam->title.' (salinan)';
+            $copy->created_by = $author->id;
+            $copy->status = ExamStatus::Draft;
+            $copy->entry_open = true;
+            $copy->access_token = Exam::generateAccessToken();
+            $copy->save();
+
+            foreach ($exam->questions()->with('options')->get() as $q) {
+                $newQ = $q->replicate(['exam_id', 'approved_by', 'approved_at']);
+                $newQ->exam()->associate($copy);
+                $newQ->created_by = $author->id;
+                $newQ->save();
+                foreach ($q->options as $o) {
+                    $newO = $o->replicate(['question_id']);
+                    $newO->question()->associate($newQ);
+                    $newO->save();
+                }
+            }
+
+            Audit::log('exam.duplicated', $copy, ['from_exam_id' => $exam->id]);
+
+            return $copy;
         });
     }
 

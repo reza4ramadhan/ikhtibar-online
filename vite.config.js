@@ -6,7 +6,13 @@ export default defineConfig({
     plugins: [
         laravel({
             // exam.*: halaman siswa (tanpa Tailwind, CSP ketat). app.*: halaman lain.
-            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/css/exam.css', 'resources/js/exam.js'],
+            input: [
+                'resources/css/app.css',
+                'resources/js/app.js',
+                'resources/css/exam.css',
+                'resources/js/exam.js',
+                'resources/css/filament/guru/theme.css',
+            ],
             refresh: true,
         }),
         tailwindcss(),

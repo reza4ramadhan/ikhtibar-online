@@ -41,6 +41,12 @@ class UserFactory extends Factory
         return $this->state(fn () => ['role' => UserRole::Admin]);
     }
 
+    /** MFA sudah diatur, supaya test bisa langsung masuk panel. */
+    public function withMfa(): static
+    {
+        return $this->state(fn () => ['app_authentication_secret' => 'JBSWY3DPEHPK3PXP']);
+    }
+
     public function inactive(): static
     {
         return $this->state(fn () => ['is_active' => false]);
