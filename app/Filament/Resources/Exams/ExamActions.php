@@ -41,7 +41,7 @@ class ExamActions
     {
         return Action::make('monitor')
             ->label(fn (Exam $record) => $record->status === ExamStatus::Ready ? 'Lobi' : 'Monitor')
-            ->icon(Heroicon::OutlinedEye)
+            ->color('primary')
             ->visible(fn (Exam $record) => in_array($record->status, [ExamStatus::Ready, ExamStatus::Open], true)
                 && Gate::allows('supervise', $record))
             ->url(fn (Exam $record) => ExamResource::getUrl('monitor', ['record' => $record]));

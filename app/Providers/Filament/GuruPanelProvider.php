@@ -2,6 +2,8 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Pages\Auth\Login;
+use App\Http\Controllers\Guru\ExamPreviewController;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -10,11 +12,13 @@ use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 /**
@@ -56,15 +60,24 @@ class GuruPanelProvider extends PanelProvider
             ->id('guru')
             ->path('guru')
             ->viteTheme('resources/css/filament/guru/theme.css')
-            ->login()
+            ->login(Login::class)
             ->profile(isSimple: false)
             ->multiFactorAuthentication(
                 [AppAuthentication::make()->recoverable()->brandName('Ikhtibar Sekolah Dai')],
                 isRequired: true,
             )
             ->brandName('Ikhtibar · Sekolah Dai')
-            ->brandLogo(asset('images/logo-sekolah-dai.jpg'))
-            ->brandLogoHeight('2.5rem')
+            ->brandLogo(fn () => view('filament.partials.brand'))
+            ->brandLogoHeight('auto')
+            // Kerangka seperti prototype: tanpa topbar, sidebar 240px, nama guru + Keluar di bawah sidebar.
+            ->topbar(false)
+            ->userMenu(false)
+            ->globalSearch(false)
+            ->darkMode(false)
+            ->sidebarWidth('15rem')
+            ->renderHook(PanelsRenderHook::SIDEBAR_FOOTER, fn () => view('filament.partials.sidebar-footer'))
+            ->renderHook(PanelsRenderHook::SIMPLE_PAGE_START, fn () => view('filament.partials.login-logo'))
+            ->renderHook(PanelsRenderHook::AUTH_LOGIN_FORM_AFTER, fn () => view('filament.partials.login-footer'))
             ->favicon(asset('images/logo-sekolah-dai.jpg'))
             ->font('Plus Jakarta Sans')
             ->colors([
@@ -76,7 +89,10 @@ class GuruPanelProvider extends PanelProvider
                 'warning' => static::palette('#E8412C', base: 500),
                 'gray' => Color::Stone,
             ])
-            ->sidebarCollapsibleOnDesktop()
+            // G-07 Pratinjau: halaman layar penuh di luar tata letak panel, tetap wajib login + MFA.
+            ->authenticatedRoutes(fn (Panel $panel) => Route::get('exams/{exam}/pratinjau', ExamPreviewController::class)
+                ->middleware($panel->getMultiFactorAuthenticationRequiredMiddleware())
+                ->name('exams.preview'))
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')

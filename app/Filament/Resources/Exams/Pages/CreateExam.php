@@ -4,30 +4,38 @@ namespace App\Filament\Resources\Exams\Pages;
 
 use App\Filament\Resources\Exams\ExamResource;
 use App\Models\Exam;
-use App\Services\ExamQuestionWriter;
+use Filament\Actions\Action;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 
+/** "+ Buat Ujian" → langkah 1. Info untuk ujian baru, lalu lanjut ke Soal. */
 class CreateExam extends CreateRecord
 {
     protected static string $resource = ExamResource::class;
 
+    protected static bool $canCreateAnother = false;
+
+    public function getSubheading(): ?string
+    {
+        return 'Editor ujian · Draf baru';
+    }
+
     protected function handleRecordCreation(array $data): Model
     {
-        return DB::transaction(function () use ($data) {
-            $exam = new Exam(collect($data)->except(['questions', 'supervisors'])->all());
-            $exam->created_by = auth()->id();
-            $exam->save();
+        $exam = new Exam(collect($data)->except(['supervisors'])->all());
+        $exam->created_by = auth()->id();
+        $exam->save();
 
-            app(ExamQuestionWriter::class)->sync($exam, $data['questions'] ?? [], auth()->user());
+        return $exam;
+    }
 
-            return $exam;
-        });
+    protected function getCreateFormAction(): Action
+    {
+        return parent::getCreateFormAction()->label('Lanjut ke Soal →');
     }
 
     protected function getRedirectUrl(): string
     {
-        return $this->getResource()::getUrl('edit', ['record' => $this->getRecord()]);
+        return ExamResource::getUrl('questions', ['record' => $this->getRecord()]);
     }
 }

@@ -4,6 +4,8 @@ namespace App\Filament\Resources\Exams;
 
 use App\Filament\Resources\Exams\Pages\CreateExam;
 use App\Filament\Resources\Exams\Pages\EditExam;
+use App\Filament\Resources\Exams\Pages\EditExamQuestions;
+use App\Filament\Resources\Exams\Pages\EditExamSettings;
 use App\Filament\Resources\Exams\Pages\ListExams;
 use App\Filament\Resources\Exams\Pages\MonitorExam;
 use App\Filament\Resources\Exams\Schemas\ExamForm;
@@ -11,6 +13,8 @@ use App\Filament\Resources\Exams\Tables\ExamsTable;
 use App\Models\Exam;
 use App\Models\User;
 use BackedEnum;
+use Filament\Pages\Enums\SubNavigationPosition;
+use Filament\Resources\Pages\Page;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -32,6 +36,18 @@ class ExamResource extends Resource
     protected static ?int $navigationSort = 1;
 
     protected static ?string $recordTitleAttribute = 'title';
+
+    /** Langkah editor "1. Info · 2. Soal · 3. Setelan & cek" tampil sebagai pil di atas (G-04–G-06). */
+    protected static ?SubNavigationPosition $subNavigationPosition = SubNavigationPosition::Top;
+
+    public static function getRecordSubNavigation(Page $page): array
+    {
+        return $page->generateNavigationItems([
+            EditExam::class,
+            EditExamQuestions::class,
+            EditExamSettings::class,
+        ]);
+    }
 
     public static function form(Schema $schema): Schema
     {
@@ -65,6 +81,8 @@ class ExamResource extends Resource
             'index' => ListExams::route('/'),
             'create' => CreateExam::route('/create'),
             'edit' => EditExam::route('/{record}/edit'),
+            'questions' => EditExamQuestions::route('/{record}/soal'),
+            'settings' => EditExamSettings::route('/{record}/setelan'),
             'monitor' => MonitorExam::route('/{record}/monitor'),
         ];
     }

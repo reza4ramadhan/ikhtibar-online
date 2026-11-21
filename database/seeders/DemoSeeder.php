@@ -70,6 +70,25 @@ class DemoSeeder extends Seeder
         $exam->status = ExamStatus::Ready;
         $exam->save();
 
+        // Draf seperti prototype G-04–G-06: 3 soal lengkap, soal ke-4 belum ada teks dan kunci.
+        $draft = new Exam([
+            'title' => 'Aqidah I — UTS',
+            'subject_id' => Subject::create(['code' => 'AQD', 'name' => 'Aqidah I'])->id,
+            'cohort_id' => $cohort->id,
+            'duration_minutes' => 90,
+        ]);
+        $draft->created_by = $teacher->id;
+        $draft->save();
+        $this->question($draft, $teacher, QuestionType::Info, 'Petunjuk umum: pilih satu jawaban yang paling tepat.', []);
+        $this->question($draft, $teacher, QuestionType::Mcq, 'Makna tauhid rububiyah adalah…', [
+            'Mengesakan Allah dalam perbuatan-Nya' => true, 'Mengesakan Allah dalam ibadah' => false, 'Menetapkan nama dan sifat Allah' => false,
+        ], 5);
+        $this->question($draft, $teacher, QuestionType::Mcq, "وَمَا خَلَقْتُ الْجِنَّ وَالْإِنْسَ إِلَّا لِيَعْبُدُونِ\nAyat di atas menjadi dalil utama untuk jenis tauhid…", [
+            'Menyembah selain Allah' => false, 'Mengesakan Allah dalam ibadah' => true, 'Mengimani takdir' => false, 'Menetapkan nama dan sifat Allah' => false,
+        ], 5);
+        $this->question($draft, $teacher, QuestionType::TrueFalse, 'Syirik kecil mengeluarkan pelakunya dari Islam.', ['Benar' => false, 'Salah' => true], 5);
+        $this->question($draft, $teacher, QuestionType::Mcq, '', ['' => false, ' ' => false], 5);
+
         $this->command?->info('Demo siap. Siswa: /masuk, kode DEMO23. Guru: /guru, guru@demo.test / password-demo-123,');
         $this->command?->info('kode MFA: php artisan tinker --execute="echo (new PragmaRX\\Google2FA\\Google2FA)->getCurrentOtp(\''.self::DEMO_MFA_SECRET.'\');"');
     }

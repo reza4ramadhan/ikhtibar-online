@@ -12,6 +12,6 @@ class ListExams extends ListRecords
 
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()->label('Buat ujian')];
+        return [CreateAction::make()->label('+ Buat Ujian')->color('warning')];
     }
 }

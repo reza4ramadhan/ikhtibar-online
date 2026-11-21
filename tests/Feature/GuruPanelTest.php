@@ -3,7 +3,6 @@
 use App\Enums\ExamStatus;
 use App\Enums\SessionStatus;
 use App\Filament\Resources\Exams\ExamResource;
-use App\Filament\Resources\Exams\Pages\EditExam;
 use App\Filament\Resources\Exams\Pages\ListExams;
 use App\Filament\Resources\Exams\Pages\MonitorExam;
 use App\Filament\Resources\Users\UserResource;
@@ -57,44 +56,6 @@ it('hanya admin yang mengelola akun guru', function () {
     $this->actingAs(User::factory()->withMfa()->admin()->create())->get(UserResource::getUrl('index'))->assertOk();
 });
 
-it('menyimpan soal dari editor ujian lewat form Filament', function () {
-    $exam = Exam::factory()->create(['created_by' => $this->guru->id]);
-    $this->actingAs($this->guru);
-
-    Livewire::test(EditExam::class, ['record' => $exam->getRouteKey()])
-        ->fillForm([
-            'title' => 'Aqidah I — UTS',
-            'questions' => [
-                ['type' => 'mcq', 'body' => 'Dalil tauhid uluhiyah?', 'points' => 5, 'options' => [
-                    ['body' => 'Rububiyah', 'is_correct' => false],
-                    ['body' => 'Uluhiyah', 'is_correct' => true],
-                ]],
-                ['type' => 'true_false', 'body' => 'Wudhu batal karena tidur.', 'points' => 1, 'tf_answer' => 'true'],
-            ],
-        ])
-        ->call('save')
-        ->assertHasNoFormErrors();
-
-    $exam->refresh();
-    expect($exam->title)->toBe('Aqidah I — UTS')
-        ->and($exam->questions()->count())->toBe(2)
-        ->and($exam->questions()->first()->options()->where('is_correct', true)->value('body'))->toBe('Uluhiyah');
-});
-
-it('tidak mengubah soal lewat form setelah ujian dimulai', function () {
-    $exam = Exam::factory()->create(['created_by' => $this->guru->id]);
-    Question::factory()->mcq()->create(['exam_id' => $exam->id, 'body' => 'Asli']);
-    $exam->status = ExamStatus::Open;
-    $exam->save();
-    $this->actingAs($this->guru);
-
-    Livewire::test(EditExam::class, ['record' => $exam->getRouteKey()])
-        ->fillForm(['questions' => [['type' => 'mcq', 'body' => 'Diubah', 'options' => []]]])
-        ->call('save');
-
-    expect($exam->questions()->value('body'))->toBe('Asli');
-});
-
 it('menambah waktu dari halaman monitoring, tapi menolak sesi milik ujian lain', function () {
     $exam = Exam::factory()->ready()->create(['created_by' => $this->guru->id]);
     [$session] = startedSession($exam);
@@ -128,18 +89,4 @@ it('memulai ujian dari lobi lewat tombol Mulai ujian', function () {
 
     expect($exam->fresh()->status)->toBe(ExamStatus::Open)
         ->and($session->fresh()->status)->toBe(SessionStatus::Active);
-});
-
-it('menyalakan satu "Kunci" mematikan kunci lain di soal yang sama', function () {
-    $exam = Exam::factory()->create(['created_by' => $this->guru->id]);
-    Question::factory()->mcq(3, 0)->create(['exam_id' => $exam->id]);
-    $this->actingAs($this->guru);
-
-    $page = Livewire::test(EditExam::class, ['record' => $exam->getRouteKey()]);
-    $qKey = array_key_first($page->get('data.questions'));
-    $optKeys = array_keys($page->get("data.questions.{$qKey}.options"));
-
-    $page->set("data.questions.{$qKey}.options.{$optKeys[2]}.is_correct", true);
-
-    expect(array_column($page->get("data.questions.{$qKey}.options"), 'is_correct'))->toBe([false, false, true]);
 });

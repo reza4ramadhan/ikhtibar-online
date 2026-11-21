@@ -29,6 +29,9 @@ class CohortResource extends Resource
 
     protected static ?int $navigationSort = 2;
 
+    /** Navigasi memakai halaman kustom G-03 (App\Filament\Pages\KelasSiswa); resource ini cadangan. */
+    protected static bool $shouldRegisterNavigation = false;
+
     public static function form(Schema $schema): Schema
     {
         return $schema->components([

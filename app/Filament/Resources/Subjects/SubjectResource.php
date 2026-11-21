@@ -29,6 +29,12 @@ class SubjectResource extends Resource
 
     protected static ?int $navigationSort = 10;
 
+    /** Prototype guru hanya menampilkan Ujian dan Kelas & Siswa; master data untuk admin. */
+    public static function shouldRegisterNavigation(): bool
+    {
+        return auth()->user()?->isAdmin() ?? false;
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema->components([

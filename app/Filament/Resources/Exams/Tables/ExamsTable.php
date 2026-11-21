@@ -10,6 +10,7 @@ use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -54,15 +55,18 @@ class ExamsTable
                         ? $query->where('status', $data['value'])
                         : $query->where('status', '!=', ExamStatus::Archived)),
             ])
+            ->filtersLayout(FiltersLayout::AboveContent)
+            ->deferFilters(false)
+            ->searchPlaceholder('Judul atau kode…')
             ->recordActions([
-                ExamActions::monitor(),
-                EditAction::make(),
+                ExamActions::monitor()->button(),
+                EditAction::make()->label('Edit')->button()->color('gray')->icon(null),
                 ActionGroup::make([
                     ExamActions::openLobby(),
                     ExamActions::duplicate(),
                     ExamActions::archive(),
                     DeleteAction::make(),
-                ]),
+                ])->color('gray')->tooltip('Menu lain'),
             ]);
     }
 }

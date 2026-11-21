@@ -521,5 +521,75 @@ Alpine.data('examApp', () => ({
     },
 }));
 
+/** G-07 Pratinjau guru: navigasi dan pilihan jawaban hanya di browser, tidak ada request ke server. */
+Alpine.data('previewApp', () => ({
+    items: [],
+    labels: [],
+    pos: 0,
+    answers: {},
+
+    init() {
+        this.items = JSON.parse(this.$el.dataset.items ?? '[]');
+        let n = 0;
+        this.labels = this.items.map((item) => (item.type === 'info' ? 'i' : String(++n)));
+    },
+
+    get current() {
+        return this.items[this.pos] ?? null;
+    },
+    get currentIsInfo() {
+        return this.current?.type === 'info';
+    },
+    get currentLines() {
+        return (this.current?.body ?? '').split(/\r?\n/);
+    },
+    get currentHeading() {
+        if (!this.current) return '';
+        if (this.currentIsInfo) return 'Petunjuk';
+        return `Soal ${this.labels[this.pos]} dari ${this.labels.filter((l) => l !== 'i').length}`;
+    },
+    get currentTypeLabel() {
+        return { mcq: 'Pilihan ganda', true_false: 'Benar/salah' }[this.current?.type] ?? '';
+    },
+    get atStart() {
+        return this.pos === 0;
+    },
+    get atEnd() {
+        return this.pos >= this.items.length - 1;
+    },
+    get answeredText() {
+        const scored = this.items.filter((i) => i.type !== 'info');
+        return `${scored.filter((i) => this.answers[i.id]).length}/${scored.length} terjawab`;
+    },
+    textDir(text) {
+        const m = /[A-Za-z\u00C0-\u024F]|[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.exec(text ?? '');
+        return m && /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(m[0]) ? 'rtl' : 'ltr';
+    },
+    optionLabel(index, body) {
+        return this.current?.type === 'true_false' ? body : `${String.fromCharCode(65 + index)}. ${body}`;
+    },
+    isChosenAttr(optionId) {
+        return this.current && this.answers[this.current.id] === optionId ? 'true' : 'false';
+    },
+    isCurrentAttr(index) {
+        return index === this.pos ? 'true' : 'false';
+    },
+    numClass(questionId) {
+        return this.answers[questionId] ? 'answered' : '';
+    },
+    choose(optionId) {
+        if (this.current) this.answers[this.current.id] = optionId;
+    },
+    go(index) {
+        if (index >= 0 && index < this.items.length) this.pos = index;
+    },
+    prev() {
+        this.go(this.pos - 1);
+    },
+    next() {
+        this.go(this.pos + 1);
+    },
+}));
+
 window.Alpine = Alpine;
 Alpine.start();

@@ -3,80 +3,62 @@
 namespace App\Filament\Resources\Exams\Pages;
 
 use App\Enums\ExamStatus;
-use App\Filament\Resources\Exams\ExamActions;
 use App\Filament\Resources\Exams\ExamResource;
+use App\Filament\Resources\Exams\Pages\Concerns\InteractsWithExamEditor;
 use App\Models\Exam;
-use App\Services\ExamQuestionWriter;
 use App\Support\Audit;
 use Filament\Actions\Action;
-use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
-use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 
-/** G-04–G-06. Tombol simpan bawaan = "Simpan draf". */
+/** Langkah "1. Info" (G-04). */
 class EditExam extends EditRecord
 {
+    use InteractsWithExamEditor;
+
     protected static string $resource = ExamResource::class;
 
-    public function getSubheading(): string|Htmlable|null
-    {
-        /** @var Exam $exam */
-        $exam = $this->getRecord();
+    protected static ?string $navigationLabel = '1. Info';
 
-        return "Editor ujian · {$exam->status->label()} · kode {$exam->access_token}"
-            .($exam->status->questionsEditable() ? '' : ' · soal terkunci karena ujian sudah dimulai');
+    /** Pil langkah tanpa ikon, seperti prototype. */
+    public static function getNavigationIcon(): ?string
+    {
+        return null;
     }
 
-    protected function mutateFormDataBeforeFill(array $data): array
+    public function saveDraft(): void
     {
-        $data['questions'] = app(ExamQuestionWriter::class)->toState($this->getRecord());
-
-        return $data;
+        $this->save(shouldRedirect: false);
     }
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
         /** @var Exam $record */
-        return DB::transaction(function () use ($record, $data) {
-            $record->fill(collect($data)->except(['questions', 'supervisors'])->all());
-            $changed = $record->getDirty();
-            $record->save();
+        $record->fill(collect($data)->except(['supervisors'])->all());
+        $changed = array_keys($record->getDirty());
+        $record->save();
 
-            // Perubahan setelah lobi dibuka dicatat (SECURITY §7).
-            if ($changed && $record->status !== ExamStatus::Draft) {
-                Audit::log('exam.settings_changed', $record, ['changed' => array_keys($changed)]);
-            }
+        // Perubahan setelah lobi dibuka dicatat (SECURITY §7).
+        if ($changed && $record->status !== ExamStatus::Draft) {
+            Audit::log('exam.settings_changed', $record, ['changed' => $changed]);
+        }
 
-            // Soal yang dinonaktifkan (ujian sudah dimulai) tidak ikut terkirim.
-            if (array_key_exists('questions', $data) && $record->status->questionsEditable()) {
-                app(ExamQuestionWriter::class)->sync($record, $data['questions'] ?? [], auth()->user());
-            }
-
-            return $record;
-        });
+        return $record;
     }
 
     protected function getSaveFormAction(): Action
     {
-        return parent::getSaveFormAction()->label('Simpan');
+        return parent::getSaveFormAction()->label('Lanjut ke Soal →')
+            ->visible(fn () => $this->exam()->status->questionsEditable());
     }
 
-    protected function getHeaderActions(): array
+    protected function getCancelFormAction(): Action
     {
-        return [
-            ExamActions::openLobby(),
-            ExamActions::monitor(),
-            ExamActions::backToDraft(),
-            ExamActions::duplicate(),
-            DeleteAction::make(),
-        ];
+        return parent::getCancelFormAction()->hidden();
     }
 
-    protected function afterSave(): void
+    protected function getRedirectUrl(): ?string
     {
-        // Muat ulang state soal (id baru) supaya simpan berikutnya tidak menggandakan soal.
-        $this->fillForm();
+        return ExamResource::getUrl('questions', ['record' => $this->getRecord()]);
     }
 }

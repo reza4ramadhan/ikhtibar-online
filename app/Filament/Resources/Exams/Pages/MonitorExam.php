@@ -64,6 +64,12 @@ class MonitorExam extends Page
         ]);
     }
 
+    /** G-08 tidak menampilkan langkah editor. */
+    public function getSubNavigation(): array
+    {
+        return [];
+    }
+
     public function exam(): Exam
     {
         /** @var Exam */

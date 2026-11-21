@@ -142,9 +142,16 @@ Sebelum dipakai ujian sungguhan: **uji beban** dengan ±40 akun simulasi di host
 
 ## 13. Panel guru (Filament)
 
-- Panel di `/guru` (`App\Providers\Filament\GuruPanelProvider`), untuk admin dan pengajar. Warna dari token design system (shade 600 = warna token); jangan memakai `Color::hex()` karena saturasinya dinaikkan.
+- Panel di `/guru` (`App\Providers\Filament\GuruPanelProvider`), untuk admin dan pengajar. **Tampilan harus sama dengan prototype (canvas) dan design system**, bukan tampilan bawaan Filament:
+  - Gaya neumorphism ada di `resources/css/filament/guru/theme.css` (aturan di luar `@layer` supaya menimpa Filament). Kelas `ik-*` untuk halaman kustom.
+  - Kerangka: tanpa topbar, sidebar 240px dengan logo, nama guru + "Keluar" di bawah sidebar, subjudul tampil sebagai eyebrow di atas judul.
+  - Layar yang tata letaknya berbeda dari Filament dibuat sebagai halaman kustom: editor soal dua panel (`EditExamQuestions`, G-05), setelan & cek (`EditExamSettings`, G-06), kelas & siswa (`App\Filament\Pages\KelasSiswa`, G-03), lobi/monitoring (`MonitorExam`, G-08), pratinjau layar penuh (`ExamPreviewController`, G-07).
+  - Setelah mengubah tampilan, bandingkan tangkapan layar dengan frame di canvas.
+- Warna Filament dari token design system (shade 600 = warna token); jangan memakai `Color::hex()` karena saturasinya dinaikkan.
+- Argumen aksi Filament jangan memakai nama yang sama dengan nama aksinya (mis. aksi `student` dengan argumen `student`): helper test Filament menganggapnya argumen per-aksi.
 - Aksi status ujian ada di satu tempat: `App\Filament\Resources\Exams\ExamActions`, yang memanggil `ExamLifecycle`.
-- Soal disimpan lewat `ExamQuestionWriter`, bukan relationship repeater Filament, karena repeater menyimpan lewat mass assignment dan `is_correct` sengaja tidak fillable.
+- Soal disimpan lewat `ExamQuestionWriter` (dari state halaman `EditExamQuestions`), karena `is_correct` sengaja tidak fillable.
+- Rute di luar tata letak panel (mis. pratinjau) didaftarkan lewat `authenticatedRoutes()` **dan** diberi middleware MFA panel secara eksplisit; tanpa itu, pengguna yang belum mengatur MFA bisa masuk.
 - **Jebakan Filament**: parameter closure disuntik berdasarkan **nama** (`$query`, `$record`, `$data`, `$state`, `$get`, ...). Nama lain (mis. `$q`) membuat Filament membuat objek baru dari container, misalnya `Builder` tanpa model.
 - Kelas Tailwind di view kustom (`resources/views/filament/**`) dikompilasi lewat tema `resources/css/filament/guru/theme.css`; jalankan `npm run build` setelah mengubahnya.
 - Deploy: jalankan `php artisan filament:upgrade` (menyalin aset Filament ke `public/`).
