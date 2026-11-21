@@ -47,6 +47,15 @@ class ExamActions
             ->url(fn (Exam $record) => ExamResource::getUrl('monitor', ['record' => $record]));
     }
 
+    /** G-02 "Hasil" untuk ujian yang sudah ditutup/diarsipkan (juga bisa dibuka saat ujian berjalan). */
+    public static function results(): Action
+    {
+        return Action::make('results')->label('Hasil')->color('gray')
+            ->visible(fn (Exam $record) => in_array($record->status, [ExamStatus::Open, ExamStatus::Closed, ExamStatus::Archived], true)
+                && Gate::allows('view', $record))
+            ->url(fn (Exam $record) => ExamResource::getUrl('results', ['record' => $record]));
+    }
+
     public static function start(): Action
     {
         return Action::make('start')->label('Mulai ujian')->icon(Heroicon::OutlinedPlay)->color('warning')

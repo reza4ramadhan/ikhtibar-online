@@ -59,6 +59,10 @@ Mengikuti desain (G-08 Lobi, S-03). Status ujian `ready` membuka lobi; siswa yan
 Mengikuti desain (G-05). Soal ditulis di dalam editor ujian (`questions.exam_id`) dengan tipe `mcq`, `true_false`, dan `info` (blok petunjuk). Bobot ada di `questions.points`; pivot `exam_questions` dihapus. Pengajar juga mengelola kelas dan daftar siswa (G-03).
 Konsekuensi: soal tidak dipakai ulang antar-ujian; fitur "Duplikat" ujian menyalin soalnya. Larangan mengedit soal setelah ujian `open` tetap berlaku.
 
+### #13 — "PDF jawaban per siswa" lewat cetak browser
+**Status:** Diterima (2026-11-21)
+G-10 meminta PDF jawaban per siswa. Daripada menambah pustaka PDF di server (berat untuk shared hosting dan butuh font Arab terpasang), aplikasi menyediakan halaman siap cetak (satu siswa per halaman) dan guru memilih "Simpan sebagai PDF" di browser. Teks Arab tampil dengan font yang sama seperti di halaman ujian.
+
 ---
 
 ## Pertanyaan terbuka

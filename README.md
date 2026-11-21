@@ -4,7 +4,7 @@ Aplikasi ujian online untuk Sekolah Dai, terinspirasi exam.net. Tujuannya menyel
 
 ## Status
 
-Fase 1 sedang dikerjakan. Sudah ada: Laravel 13 + Pest, migrasi dan model Fase 1, `ExamClock` (rumus waktu), `ExamLifecycle` (masuk dengan kode + pilih nama, lobi, mulai serentak, kumpul/kumpul otomatis), `ScoringService`, dan test-nya. Halaman siswa S-01–S-06 (Blade + Alpine build CSP) dan panel guru `/guru` (Filament 5 + MFA: daftar & editor ujian, kelas & siswa + impor Excel, lobi/monitoring, master data, akun guru) juga sudah ada. Tampilan panel guru mengikuti prototype dan design system (G-01–G-08). Belum: halaman hasil + ekspor Excel (G-10) dan detail siswa (G-09).
+Fase 1 sedang dikerjakan. Sudah ada: Laravel 13 + Pest, migrasi dan model Fase 1, `ExamClock` (rumus waktu), `ExamLifecycle` (masuk dengan kode + pilih nama, lobi, mulai serentak, kumpul/kumpul otomatis), `ScoringService`, dan test-nya. Halaman siswa S-01–S-06 (Blade + Alpine build CSP) dan panel guru `/guru` (Filament 5 + MFA: daftar & editor ujian, kelas & siswa + impor Excel, lobi/monitoring, master data, akun guru) juga sudah ada. Tampilan panel guru mengikuti prototype dan design system (G-01–G-08). Halaman Hasil (G-10) dengan perbaikan nilai/kunci, rilis hasil, ekspor Excel, dan lembar jawaban siap cetak juga sudah ada. **Fase 1 selesai.** Belum: detail siswa (G-09) dan seluruh Fase 2 (kunci layar, buka kunci, pindah perangkat).
 
 Coba alur siswa di lokal: `php artisan migrate:fresh --seed --seeder=DemoSeeder`, `npm run build`, `php artisan serve`, buka `/masuk` dengan kode `DEMO23`, lalu login guru di `/guru` (`guru@demo.test` / `password-demo-123`; kode MFA dicetak oleh seeder) dan tekan **Mulai ujian** di halaman Lobi.
 

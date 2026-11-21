@@ -93,7 +93,7 @@ Di luar cakupan (sudah diterima): HP kedua, screenshot, kamera, split-screen And
   - perubahan peran user, reset password, dan aktivasi/nonaktivasi akun,
   - setiap ekspor nilai.
 - Isi log: siapa, kapan, nilai lama → nilai baru, alasan, dan IP.
-- Setelah `grading_status = final`, nilai **hanya bisa diubah lewat aksi "Koreksi Nilai"** dengan alasan wajib diisi.
+- Setelah `grading_status = final`, nilai **hanya bisa diubah lewat aksi "Koreksi Nilai"** dengan alasan wajib diisi. Di aplikasi aksi ini bernama "Perbaiki nilai" dan "Perbaiki kunci" (G-10, `ResultsService`); keduanya selalu mewajibkan catatan dan mencatat nilai lama → baru. `grading_status` menjadi `final` saat "Rilis hasil ke siswa".
 - Audit log **tidak bisa diedit atau dihapus** dari aplikasi, termasuk oleh admin.
 
 ## 8. Validasi input dan output

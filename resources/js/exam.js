@@ -591,5 +591,12 @@ Alpine.data('previewApp', () => ({
     },
 }));
 
+/** Lembar jawaban siap cetak (G-10). */
+Alpine.data('printPage', () => ({
+    print() {
+        window.print();
+    },
+}));
+
 window.Alpine = Alpine;
 Alpine.start();

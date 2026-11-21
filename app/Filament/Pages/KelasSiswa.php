@@ -2,14 +2,19 @@
 
 namespace App\Filament\Pages;
 
+use App\Exports\CohortPeriodRecapExport;
 use App\Exports\StudentRosterTemplate;
 use App\Models\Cohort;
+use App\Models\Exam;
+use App\Models\Period;
 use App\Models\Student;
 use App\Services\StudentRosterImporter;
+use App\Support\Audit;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
@@ -17,6 +22,7 @@ use Filament\Pages\Page;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
@@ -144,6 +150,30 @@ class KelasSiswa extends Page implements HasActions, HasSchemas
     {
         return Action::make('template')->label('Unduh template Excel')->color('gray')
             ->action(fn () => Excel::download(new StudentRosterTemplate, 'template-daftar-siswa.xlsx'));
+    }
+
+    /** Rekap nilai kelas per periode (GUIDE §9): matriks siswa × ujian, Total, Rata-rata. */
+    public function recapAction(): Action
+    {
+        return Action::make('recap')->label('Unduh rekap nilai')->color('gray')
+            ->modalHeading('Rekap nilai per periode')
+            ->modalDescription('Berisi ujian kelas ini yang sudah ditutup pada periode terpilih.')
+            ->schema([
+                Select::make('period_id')->label('Periode')->required()
+                    ->options(fn () => Period::query()
+                        ->whereIn('id', Exam::query()->where('cohort_id', $this->cohortId)->whereNotNull('period_id')->select('period_id'))
+                        ->orderByDesc('id')->get()->mapWithKeys(fn (Period $p) => [$p->id => "{$p->name} ({$p->academic_year})"])),
+            ])
+            ->modalSubmitActionLabel('Unduh Excel')
+            ->action(function (array $data) {
+                $cohort = $this->cohort();
+                abort_if($cohort === null || Gate::denies('view', $cohort), 403);
+                $period = Period::findOrFail($data['period_id']);
+                Audit::log('cohort.recap_exported', $cohort, ['period_id' => $period->id]);
+
+                return Excel::download(new CohortPeriodRecapExport($cohort, $period),
+                    'rekap-'.Str::slug($cohort->name.'-'.$period->name).'.xlsx');
+            });
     }
 
     public function newCohortAction(): Action

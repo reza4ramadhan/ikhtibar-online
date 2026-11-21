@@ -98,6 +98,7 @@ Keterbatasan yang sudah diterima (tidak perlu dikejar): HP kedua, screenshot, sp
 
 - Pilihan ganda dinilai otomatis saat submit: `skor = (jumlah poin benar / total poin) × 100`, dua desimal, skala 0–100 (sama dengan rekap nilai yang dipakai sekarang).
 - Bobot per soal: `questions.points` (default 1). Blok `info` tidak dihitung. Soal `true_false` dinilai seperti pilihan ganda.
+- Perbaikan manual (G-10 "Perbaiki nilai"): `answers.points_awarded` diisi pengajar dan `answers.graded_by` terisi; `ScoringService` mempertahankan poin manual saat menilai ulang (mis. setelah "Perbaiki kunci"). Logika ada di `ResultsService`.
 - Esai (Fase 4): `points_awarded` diisi pengajar. Skor akhir baru final setelah semua esai dikoreksi (`exam_sessions.grading_status`).
 - Logika penilaian ada di **satu service class** (`App\Services\ScoringService`) dan wajib punya test.
 
@@ -106,6 +107,8 @@ Keterbatasan yang sudah diterima (tidak perlu dikejar): HP kedua, screenshot, sp
 - Per ujian: Excel berisi No, Nomor Induk, Nama, Nilai, Status (hadir/tidak hadir), jumlah kunci.
 - Rekap per angkatan per periode: matriks mahasiswa × mata kuliah, ditambah Total dan Rata-rata.
 - **Format impor SIATA belum dikonfirmasi.** Jangan menebak. Buat kelas export terpisah (`SiataExport`) yang mudah diubah setelah formatnya diketahui.
+- Terpasang (Fase 1): `ExamResultsExport` (lembar Rekap + Jawaban, tombol di G-10), `CohortPeriodRecapExport` (tombol "Unduh rekap nilai" di Kelas & Siswa), dan `SiataExport` (sementara = lembar Rekap, belum ada di UI). Semua teks ditulis sebagai string eksplisit (`SafeStringBinder`) untuk mencegah formula injection, dan setiap ekspor tercatat di audit log.
+- "PDF jawaban per siswa" (G-10) adalah halaman siap cetak (`/guru/exams/{exam}/lembar-jawaban`); guru memakai "Simpan sebagai PDF" di browser (DECISIONS #13).
 
 ## 10. Impor soal dari PDF dengan AI (Fase 3)
 

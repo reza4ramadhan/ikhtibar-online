@@ -9,8 +9,10 @@ use App\Models\Question;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Penilaian otomatis (GUIDE §8): skor = (poin benar / total poin) × 100, dua desimal.
+ * Penilaian otomatis (GUIDE §8): skor = (poin diperoleh / total poin) × 100, dua desimal.
  * Total poin = semua soal yang dinilai di layout sesi, termasuk yang tidak dijawab.
+ * Jawaban yang dinilai manual (`graded_by` terisi, "Perbaiki nilai" G-10) dipertahankan
+ * poinnya saat skor dihitung ulang, misalnya setelah "Perbaiki kunci".
  */
 class ScoringService
 {
@@ -41,6 +43,12 @@ class ScoringService
                     continue;
                 }
 
+                if ($answer->graded_by !== null) {
+                    $earned += min(max((float) $answer->points_awarded, 0), $points);
+
+                    continue;
+                }
+
                 $correct = $answer->question_option_id !== null
                     && $question->correctOption()?->id === $answer->question_option_id;
 
@@ -56,7 +64,9 @@ class ScoringService
             $score = $total > 0 ? round($earned / $total * 100, 2) : 0.0;
 
             $session->score = $score;
-            $session->grading_status = GradingStatus::AutoGraded;
+            if ($session->grading_status !== GradingStatus::Final) {
+                $session->grading_status = GradingStatus::AutoGraded;
+            }
             $session->save();
 
             return $score;

@@ -16,7 +16,7 @@
             @if ($cohort)
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <h2>Perbarui daftar siswa — {{ $cohort->name }}</h2>
-                    {{ $this->editCohortAction }}
+                    <div class="flex gap-2">{{ $this->recapAction }} {{ $this->editCohortAction }}</div>
                 </div>
                 <div class="flex flex-wrap gap-3 items-center">
                     {{ $this->templateAction }}

@@ -240,6 +240,25 @@ button, input, textarea, select { font: inherit; color: inherit; }
     padding: 12px 24px; background: var(--sage-soft); color: var(--sage-ink); font-size: 14px;
 }
 
+/* Lembar jawaban siap cetak (G-10 "PDF jawaban per siswa") */
+.sheets { max-width: 960px; margin: 0 auto; padding: 24px 16px; display: flex; flex-direction: column; gap: 24px; }
+.sheet { background: #fff; border-radius: var(--radius-lg); padding: 24px; box-shadow: var(--neu-raised); }
+.sheet-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; margin-bottom: 16px; }
+.sheet-head h1 { font-size: 22px; line-height: 28px; margin: 4px 0; }
+.sheet-score { font-size: 36px; font-weight: 800; white-space: nowrap; }
+.sheet-score span { font-size: 16px; color: var(--muted); margin-left: 4px; }
+.sheet-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.sheet-table th { text-align: start; color: var(--muted); font-size: 11px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.sheet-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; white-space: pre-line; }
+.sheet-table td[dir='auto'] { unicode-bidi: plaintext; }
+.sheet-table .pts { white-space: nowrap; font-weight: 700; }
+@media print {
+    .no-print { display: none !important; }
+    body { background: #fff; }
+    .sheets { padding: 0; max-width: none; }
+    .sheet { box-shadow: none; border-radius: 0; padding: 0; break-after: page; }
+}
+
 /* Dialog konfirmasi & layar penuh (terkunci) */
 .overlay {
     position: fixed; inset: 0; z-index: 50; padding: 16px;

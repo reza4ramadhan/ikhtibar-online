@@ -168,7 +168,7 @@ Rumus waktu: `deadline_at = min(exams.ends_at, exams.started_at + duration_minut
 | is_flagged | boolean, default false | "Tandai ragu-ragu" |
 | is_correct | boolean, nullable | Diisi saat penilaian |
 | points_awarded | decimal(5,2), nullable | |
-| graded_by | FK users, nullable | Untuk esai / perbaikan nilai |
+| graded_by | FK users, nullable | Terisi = poin dinilai manual (perbaikan nilai G-10 / esai); dipertahankan saat menilai ulang |
 | client_saved_at | timestamp, nullable | Waktu di perangkat, untuk debugging sinkronisasi |
 | | unique(exam_session_id, question_id) | Upsert idempoten |
 

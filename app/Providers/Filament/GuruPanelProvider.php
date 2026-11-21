@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\Login;
+use App\Http\Controllers\Guru\AnswerSheetsController;
 use App\Http\Controllers\Guru\ExamPreviewController;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Http\Middleware\Authenticate;
@@ -89,10 +90,13 @@ class GuruPanelProvider extends PanelProvider
                 'warning' => static::palette('#E8412C', base: 500),
                 'gray' => Color::Stone,
             ])
-            // G-07 Pratinjau: halaman layar penuh di luar tata letak panel, tetap wajib login + MFA.
-            ->authenticatedRoutes(fn (Panel $panel) => Route::get('exams/{exam}/pratinjau', ExamPreviewController::class)
-                ->middleware($panel->getMultiFactorAuthenticationRequiredMiddleware())
-                ->name('exams.preview'))
+            // G-07 Pratinjau dan lembar jawaban siap cetak (G-10): di luar tata letak panel, tetap login + MFA.
+            ->authenticatedRoutes(function (Panel $panel) {
+                Route::middleware($panel->getMultiFactorAuthenticationRequiredMiddleware())->group(function () {
+                    Route::get('exams/{exam}/pratinjau', ExamPreviewController::class)->name('exams.preview');
+                    Route::get('exams/{exam}/lembar-jawaban', AnswerSheetsController::class)->name('exams.answer-sheets');
+                });
+            })
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')

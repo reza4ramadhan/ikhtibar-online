@@ -630,3 +630,29 @@
     padding: 16px 24px 0;
     border: 0;
 }
+
+/* Pil tab di dalam halaman (G-10 Rekap · Jawaban per siswa · Perbaiki kunci) */
+.ik-tab {
+    border: 0;
+    cursor: pointer;
+    padding: 10px 18px;
+    border-radius: 14px;
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--ik-ink);
+    background: var(--ik-surface);
+    box-shadow: var(--ik-raised-sm);
+}
+.ik-tab[aria-current='page'] {
+    background: var(--ik-sunken);
+    box-shadow: var(--ik-inset);
+    color: var(--ik-sage-ink);
+}
+.ik-stack .fi-btn {
+    width: 100%;
+}
+
+/* Lembar jawaban siap cetak */
+@media print {
+    .no-print { display: none !important; }
+}

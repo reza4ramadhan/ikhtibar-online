@@ -6,6 +6,7 @@ use App\Filament\Resources\Exams\Pages\CreateExam;
 use App\Filament\Resources\Exams\Pages\EditExam;
 use App\Filament\Resources\Exams\Pages\EditExamQuestions;
 use App\Filament\Resources\Exams\Pages\EditExamSettings;
+use App\Filament\Resources\Exams\Pages\ExamResults;
 use App\Filament\Resources\Exams\Pages\ListExams;
 use App\Filament\Resources\Exams\Pages\MonitorExam;
 use App\Filament\Resources\Exams\Schemas\ExamForm;
@@ -84,6 +85,7 @@ class ExamResource extends Resource
             'questions' => EditExamQuestions::route('/{record}/soal'),
             'settings' => EditExamSettings::route('/{record}/setelan'),
             'monitor' => MonitorExam::route('/{record}/monitor'),
+            'results' => ExamResults::route('/{record}/hasil'),
         ];
     }
 }

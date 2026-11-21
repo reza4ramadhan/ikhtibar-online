@@ -85,6 +85,7 @@ class MonitorExam extends Page
             ExamActions::backToDraft()->record(fn () => $this->exam()),
             ExamActions::toggleEntry()->record(fn () => $this->exam()),
             ExamActions::regenerateToken()->record(fn () => $this->exam()),
+            ExamActions::results()->record(fn () => $this->exam()),
             ExamActions::close()->record(fn () => $this->exam()),
             ExamActions::start()->record(fn () => $this->exam()),
         ];

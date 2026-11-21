@@ -60,6 +60,7 @@ class ExamsTable
             ->searchPlaceholder('Judul atau kode…')
             ->recordActions([
                 ExamActions::monitor()->button(),
+                ExamActions::results()->button(),
                 EditAction::make()->label('Edit')->button()->color('gray')->icon(null),
                 ActionGroup::make([
                     ExamActions::openLobby(),
