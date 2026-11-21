@@ -42,6 +42,9 @@ class EditExamQuestions extends Page
 
     public bool $dirty = false;
 
+    /** Pesan validasi terakhir, ditampilkan di dekat tombol (toast saja mudah terlewat). */
+    public ?string $saveError = null;
+
     /** @var TemporaryUploadedFile|null "Gambar" di toolbar editor */
     public $imageUpload = null;
 
@@ -249,13 +252,21 @@ class EditExamQuestions extends Page
             'questions.*.options' => ['array', 'max:8'],
             'questions.*.options.*.body' => ['nullable', 'string', 'max:2000'],
             'questions.*.tf_answer' => ['nullable', Rule::in(['true', 'false'])],
+        ], [], [
+            'questions.*.body' => 'teks soal',
+            'questions.*.points' => 'poin',
+            'questions.*.options' => 'opsi',
+            'questions.*.options.*.body' => 'teks opsi',
+            'questions.*.type' => 'jenis soal',
         ]);
 
         if ($validator->fails()) {
-            Notification::make()->danger()->title('Belum bisa disimpan')->body($validator->errors()->first())->send();
+            $this->saveError = $this->readableError($validator->errors()->keys()[0], $validator->errors()->first());
+            Notification::make()->danger()->title('Belum bisa disimpan')->body($this->saveError)->send();
 
             return false;
         }
+        $this->saveError = null;
 
         try {
             app(ExamQuestionWriter::class)->sync($this->exam(), array_values($this->questions), auth()->user());
@@ -270,6 +281,20 @@ class EditExamQuestions extends Page
         Notification::make()->success()->title('Draf disimpan')->send();
 
         return true;
+    }
+
+    /** "questions.3.options.1.body" → "Soal 4: teks opsi terlalu panjang…" supaya guru tahu soal mana. */
+    private function readableError(string $key, string $message): string
+    {
+        if (preg_match('/^questions\.(\d+)\./', $key, $m)) {
+            $qKey = array_keys($this->questions)[(int) $m[1]] ?? null;
+            $n = $qKey ? $this->numberFor($qKey) : null;
+            $label = $n ? 'Soal '.$n : 'Blok info';
+
+            return $label.': '.preg_replace('/questions\.\d+\.(options\.\d+\.)?/', '', $message);
+        }
+
+        return $message;
     }
 
     /** Masalah kelengkapan satu soal, dari state yang sedang diedit (untuk chip di daftar). */

@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Exams\Pages;
 
 use App\Enums\QuestionType;
 use App\Enums\SessionStatus;
+use App\Filament\Concerns\ThrottlesMonitoring;
 use App\Filament\Resources\Exams\ExamResource;
 use App\Models\Exam;
 use App\Models\ExamSession;
@@ -24,6 +25,7 @@ use InvalidArgumentException;
 class StudentDetail extends Page
 {
     use InteractsWithRecord;
+    use ThrottlesMonitoring;
 
     protected static string $resource = ExamResource::class;
 

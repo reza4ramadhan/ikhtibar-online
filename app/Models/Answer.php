@@ -24,6 +24,7 @@ class Answer extends Model
             'is_correct' => 'boolean',
             'points_awarded' => 'decimal:2',
             'client_saved_at' => 'immutable_datetime',
+            'closed_at' => 'immutable_datetime',
         ];
     }
 

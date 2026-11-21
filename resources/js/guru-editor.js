@@ -9,6 +9,7 @@ document.addEventListener('alpine:init', () => {
         readOnly,
         savedRange: null,
         timer: null,
+        lastSent: null,
 
         init() {
             const area = this.$refs.area;
@@ -23,6 +24,9 @@ document.addEventListener('alpine:init', () => {
                 this.ensureParagraph();
             });
             area.addEventListener('input', () => this.sync());
+            // Klik tombol (mis. "Lanjut ke Setelan") membuat editor kehilangan fokus: kirim isi
+            // sekarang juga, supaya ketikan 500 ms terakhir ikut tersimpan.
+            area.addEventListener('blur', () => this.syncNow());
             // Tempel dari Word: ambil teks saja (Arab & harakat tetap), buang format Word.
             area.addEventListener('paste', (e) => {
                 e.preventDefault();
@@ -56,7 +60,16 @@ document.addEventListener('alpine:init', () => {
 
         sync() {
             clearTimeout(this.timer);
-            this.timer = setTimeout(() => this.$wire.set(`questions.${this.key}.body`, this.$refs.area.innerHTML), 500);
+            this.timer = setTimeout(() => this.syncNow(), 500);
+        },
+
+        syncNow() {
+            clearTimeout(this.timer);
+            const html = this.$refs.area.innerHTML;
+            if (html !== this.lastSent) {
+                this.lastSent = html;
+                this.$wire.set(`questions.${this.key}.body`, html);
+            }
         },
 
         restore() {

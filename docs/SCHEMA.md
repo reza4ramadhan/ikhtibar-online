@@ -171,6 +171,7 @@ Rumus waktu: `deadline_at = min(exams.ends_at, exams.started_at + duration_minut
 | points_awarded | decimal(5,2), nullable | |
 | graded_by | FK users, nullable | Terisi = poin dinilai manual (perbaikan nilai G-10 / esai); dipertahankan saat menilai ulang |
 | client_saved_at | timestamp, nullable | Waktu di perangkat, untuk debugging sinkronisasi |
+| closed_at | timestamp, nullable | "Tutup soal yang sudah dijawab": terisi saat siswa pindah soal; jawaban tidak bisa diubah lagi |
 | | unique(exam_session_id, question_id) | Upsert idempoten |
 
 ## Integritas (Fase 2)

@@ -93,7 +93,8 @@ Terpasang (Fase 2): pemicu di `resources/js/exam.js` (`armLockTriggers`), endpoi
 - Simpan jawaban harus **idempoten**: upsert per (`exam_session_id`, `question_id`).
 - Urutan soal dan opsi diacak per siswa (kalau diaktifkan di ujian), dibuat sekali saat sesi menjadi `active` dan disimpan di `exam_sessions.layout`. Opsi soal `true_false` tidak diacak; blok `info` tetap di posisinya.
 - Teks Arab: arah teks ditentukan per baris dari huruf pertama (setara `dir="auto"`, tapi ditulis eksplisit) dan baris RTL memakai Amiri. Jangan memakai selector CSS `:dir()`: minifier Vite mengubahnya menjadi `:lang()` sehingga tidak cocok di halaman `lang="id"`.
-- "Tutup soal yang sudah dijawab" (`lock_answered_questions`) **baru ditegakkan di browser**. Penegakan di server menyusul (perlu penanda soal yang sudah ditinggalkan).
+- "Tutup soal yang sudah dijawab" (`lock_answered_questions`) ditegakkan di server: saat siswa menyimpan jawaban soal lain, semua jawaban lain ditutup (`answers.closed_at`); mengubah jawaban yang tertutup ditolak 409 (menandai ragu-ragu tetap boleh). Dalam satu kiriman antrean offline, soal yang terakhir diubah tetap terbuka.
+- Memuat ulang halaman saat mengerjakan memicu `pagehide`, jadi ujian terkunci dan pengawas perlu membuka kuncinya (sesuai §6). Setelah dibuka, soal dan jawaban dimuat lagi dari server.
 - Tampilan mobile-first.
 
 ## 8. Penilaian

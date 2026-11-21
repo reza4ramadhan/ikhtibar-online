@@ -258,12 +258,15 @@ Alpine.data('examApp', () => ({
         }
         // active
         this.started = true;
+        // Baru dibuka dari terkunci (juga setelah reload): desktop perlu klik untuk layar penuh lagi.
+        if (this.view === 'locked' && this.config.lockEnabled && this.isDesktop) this.resumeNeeded = true;
         if (this.items.length > 0) {
-            if (this.view === 'locked' && this.config.lockEnabled && this.isDesktop) this.resumeNeeded = true;
             this.view = 'working';
             this.paintBody();
             this.flush();
-        } else if (this.resume) {
+        } else if (this.resume || this.view !== 'lobby') {
+            // Belum ada soal di memori (muat ulang, atau terkunci sebelum soal termuat): muat sekarang.
+            // Di lobi, siswa tetap menekan "Mulai ujian" sendiri.
             this.resume = false;
             this.loadQuestions();
         }
@@ -343,6 +346,7 @@ Alpine.data('examApp', () => ({
             // Yang belum terkirim dari perangkat ini lebih baru daripada server.
             if (local && local.dirty) continue;
             this.answers[qid] = { o: a.option_id, f: !!a.flagged, t: 0, dirty: false };
+            if (a.closed) this.closed[qid] = true;
         }
         this.persist();
     },
@@ -584,6 +588,13 @@ Alpine.data('examApp', () => ({
                 this.saveFailed = false;
                 this.backoffMs = 2000;
                 if (res.data) this.syncClock(res.data.deadline_at, res.data.now);
+            } else if (res.status === 409 && res.data?.closed_question_id) {
+                // Server menolak mengubah soal yang sudah ditutup: kembalikan ke jawaban server.
+                const id = String(res.data.closed_question_id);
+                this.closed[id] = true;
+                if (this.answers[id]) this.answers[id].dirty = false;
+                this.persist();
+                this.loadQuestions();
             } else if ([403, 409, 410, 423].includes(res.status)) {
                 this.handleRejection(res.status);
             } else {

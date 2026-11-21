@@ -130,10 +130,19 @@
         </div>
     </section>
 
-    @unless ($readOnly)
-        <div class="flex justify-end gap-3">
-            <button type="button" class="ik-btn" wire:click="saveDraft">Simpan draf</button>
-            <button type="button" class="ik-btn ik-btn-sage" wire:click="saveAndContinue">Lanjut ke Setelan →</button>
-        </div>
-    @endunless
+    @if ($saveError)
+        <div class="ik-notice ik-inset" role="alert"><strong class="ik-error-text">Belum bisa disimpan:</strong> {{ $saveError }}</div>
+    @endif
+    <div class="flex justify-end gap-3">
+        @if ($readOnly)
+            {{-- Ujian sudah dimulai: tidak ada yang disimpan, tetap bisa pindah langkah. --}}
+            <a class="ik-btn ik-btn-sage" href="{{ \App\Filament\Resources\Exams\ExamResource::getUrl('settings', ['record' => $this->exam()]) }}">Lanjut ke Setelan →</a>
+        @else
+            <button type="button" class="ik-btn" wire:click="saveDraft" wire:loading.attr="disabled">Simpan draf</button>
+            <button type="button" class="ik-btn ik-btn-sage" wire:click="saveAndContinue" wire:loading.attr="disabled">
+                <span wire:loading.remove wire:target="saveAndContinue">Lanjut ke Setelan →</span>
+                <span wire:loading wire:target="saveAndContinue">Menyimpan…</span>
+            </button>
+        @endif
+    </div>
 </x-filament-panels::page>

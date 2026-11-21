@@ -54,9 +54,12 @@ class EditExam extends EditRecord
             ->visible(fn () => $this->exam()->status->questionsEditable());
     }
 
+    /** Ujian sudah dimulai: tombol simpan disembunyikan, tetapi tetap bisa lanjut ke langkah Soal. */
     protected function getCancelFormAction(): Action
     {
-        return parent::getCancelFormAction()->hidden();
+        return Action::make('nextStep')->label('Lanjut ke Soal →')->color('primary')
+            ->url(fn () => ExamResource::getUrl('questions', ['record' => $this->exam()]))
+            ->visible(fn () => ! $this->exam()->status->questionsEditable());
     }
 
     protected function getRedirectUrl(): ?string

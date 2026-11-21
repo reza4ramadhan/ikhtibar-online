@@ -105,10 +105,11 @@ class ExamController extends Controller
             ->values();
 
         $answers = $examSession->answers()
-            ->get(['question_id', 'question_option_id', 'is_flagged'])
+            ->get(['question_id', 'question_option_id', 'is_flagged', 'closed_at'])
             ->mapWithKeys(fn (Answer $a) => [$a->question_id => [
                 'option_id' => $a->question_option_id,
                 'flagged' => $a->is_flagged,
+                'closed' => $a->closed_at !== null,
             ]]);
 
         return response()->json([
@@ -157,7 +158,25 @@ class ExamController extends Controller
             }
         }
 
-        DB::transaction(function () use ($data, $examSession) {
+        $lockAnswered = $examSession->exam->lock_answered_questions;
+
+        // "Tutup soal yang sudah dijawab": jawaban yang sudah tertutup tidak boleh diubah.
+        if ($lockAnswered) {
+            $closed = $examSession->answers()->whereNotNull('closed_at')->get()->keyBy('question_id');
+            foreach ($data['answers'] as $item) {
+                $existing = $closed->get((int) $item['question_id']);
+                if ($existing && (int) $existing->question_option_id !== (int) ($item['option_id'] ?? 0)) {
+                    Log::info('exam.answer_closed', ['exam_session_id' => $examSession->id]);
+
+                    return response()->json([
+                        'message' => 'Soal ini sudah ditutup karena Anda sudah pindah soal.',
+                        'closed_question_id' => (int) $item['question_id'],
+                    ], 409);
+                }
+            }
+        }
+
+        DB::transaction(function () use ($data, $examSession, $lockAnswered) {
             foreach ($data['answers'] as $item) {
                 $clientAt = isset($item['client_saved_at'])
                     ? CarbonImmutable::createFromTimestampMs($item['client_saved_at'])
@@ -182,6 +201,17 @@ class ExamController extends Controller
                 $answer->is_flagged = (bool) ($item['flagged'] ?? false);
                 $answer->client_saved_at = $clientAt;
                 $answer->save();
+            }
+
+            // Siswa menyimpan jawaban soal lain = sudah pindah soal: tutup semua jawaban lain.
+            // Dalam satu batch (antrean offline), soal yang terakhir diubah tetap terbuka.
+            if ($lockAnswered && $data['answers'] !== []) {
+                $latest = collect($data['answers'])->sortBy(fn ($a, $i) => [$a['client_saved_at'] ?? 0, $i])->last();
+                $examSession->answers()
+                    ->whereNull('closed_at')
+                    ->whereNotNull('question_option_id')
+                    ->where('question_id', '!=', (int) $latest['question_id'])
+                    ->update(['closed_at' => CarbonImmutable::now()]);
             }
 
             $examSession->last_seen_at = CarbonImmutable::now();

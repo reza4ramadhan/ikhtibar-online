@@ -6,6 +6,7 @@ use App\Enums\DeviceRequestStatus;
 use App\Enums\ExamStatus;
 use App\Enums\QuestionType;
 use App\Enums\SessionStatus;
+use App\Filament\Concerns\ThrottlesMonitoring;
 use App\Filament\Resources\Exams\ExamActions;
 use App\Filament\Resources\Exams\ExamResource;
 use App\Models\DeviceRequest;
@@ -33,6 +34,7 @@ use InvalidArgumentException;
 class MonitorExam extends Page
 {
     use InteractsWithRecord;
+    use ThrottlesMonitoring;
 
     protected static string $resource = ExamResource::class;
 

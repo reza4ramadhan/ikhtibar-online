@@ -166,3 +166,36 @@ it('membatasi polling status per sesi', function () {
 
     asDevice(...$s)->getJson(route('student.exam.status', $s[0]))->assertTooManyRequests();
 });
+
+it('"Tutup soal yang sudah dijawab" ditegakkan di server', function () {
+    $this->exam->update(['lock_answered_questions' => true]);
+    $s = startedSession($this->exam);
+    $q1 = $this->q1;
+    $q2 = $this->q2;
+
+    save($s, [['question_id' => $q1->id, 'option_id' => $q1->options[0]->id, 'client_saved_at' => 1000]])->assertOk();
+    // Masih di soal 1: boleh mengganti jawaban.
+    save($s, [['question_id' => $q1->id, 'option_id' => $q1->options[1]->id, 'client_saved_at' => 2000]])->assertOk();
+    // Pindah ke soal 2 → soal 1 tertutup.
+    save($s, [['question_id' => $q2->id, 'option_id' => $q2->options[0]->id, 'client_saved_at' => 3000]])->assertOk();
+
+    save($s, [['question_id' => $q1->id, 'option_id' => $q1->options[0]->id, 'client_saved_at' => 4000]])
+        ->assertStatus(409)->assertJson(['closed_question_id' => $q1->id]);
+    // Menandai ragu-ragu tanpa mengubah jawaban tetap boleh.
+    save($s, [['question_id' => $q1->id, 'option_id' => $q1->options[1]->id, 'flagged' => true, 'client_saved_at' => 5000]])->assertOk();
+
+    expect($s[0]->answers()->where('question_id', $q1->id)->value('question_option_id'))->toBe($q1->options[1]->id);
+    asDevice(...$s)->getJson(route('student.exam.questions', $s[0]))->assertJsonPath("answers.{$q1->id}.closed", true);
+});
+
+it('antrean offline: soal yang terakhir diubah dalam satu kiriman tetap terbuka', function () {
+    $this->exam->update(['lock_answered_questions' => true]);
+    $s = startedSession($this->exam);
+
+    save($s, [
+        ['question_id' => $this->q2->id, 'option_id' => $this->q2->options[0]->id, 'client_saved_at' => 2000],
+        ['question_id' => $this->q1->id, 'option_id' => $this->q1->options[0]->id, 'client_saved_at' => 1000],
+    ])->assertOk();
+
+    expect($s[0]->answers()->whereNotNull('closed_at')->pluck('question_id')->all())->toBe([$this->q1->id]);
+});
