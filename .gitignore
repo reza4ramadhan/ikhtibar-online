@@ -32,3 +32,6 @@ Thumbs.db
 
 # Proyek
 /_laravel
+
+# Deploy (berisi alamat SSH server)
+/scripts/deploy.env
