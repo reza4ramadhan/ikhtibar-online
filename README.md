@@ -4,7 +4,11 @@ Aplikasi ujian online untuk Sekolah Dai, terinspirasi exam.net. Tujuannya menyel
 
 ## Status
 
-Tahap dokumentasi. Kode aplikasi (Laravel) belum dibuat.
+Fase 1 sedang dikerjakan. Sudah ada: Laravel 13 + Pest, migrasi dan model Fase 1, `ExamClock` (rumus waktu), `ExamLifecycle` (masuk dengan kode + pilih nama, lobi, mulai serentak, kumpul/kumpul otomatis), `ScoringService`, dan test-nya. Halaman siswa S-01–S-06 (Blade + Alpine build CSP) dan panel guru `/guru` (Filament 5 + MFA: daftar & editor ujian, kelas & siswa + impor Excel, lobi/monitoring, master data, akun guru) juga sudah ada. Tampilan panel guru mengikuti prototype dan design system (G-01–G-08). Halaman Hasil (G-10) dengan perbaikan nilai/kunci, rilis hasil, ekspor Excel, dan lembar jawaban siap cetak juga sudah ada. **Fase 1 selesai.** **Fase 2 selesai:** kunci layar (S-05), buka kunci dan buka semua, pindah perangkat dengan izin pengawas, detail siswa dengan log kejadian (G-09). Berikutnya: Fase 3 (impor soal dari PDF dengan AI).
+
+Coba alur siswa di lokal: `php artisan migrate:fresh --seed --seeder=DemoSeeder`, `npm run build`, `php artisan serve`, buka `/masuk` dengan kode `DEMO23`, lalu login guru di `/guru` (`guru@demo.test` / `password-demo-123`; kode MFA dicetak oleh seeder) dan tekan **Mulai ujian** di halaman Lobi.
+
+Desain layar: [canvas](https://claude.ai/artifact/BKSuFgxWoro9LkBo5NJAiv) · Design system: [Ikhtibar](https://claude.ai/artifact/1AFtpbPdvEskRRkbzu4hvq)
 
 ## Struktur
 
@@ -18,11 +22,15 @@ docs/
   DECISIONS.md       ← catatan keputusan + pertanyaan terbuka
 ```
 
-## Memulai dengan Claude Code
+## Menjalankan di lokal
 
-Folder ini **sudah tidak kosong**, sehingga `composer create-project laravel/laravel .` akan gagal. Pasang Laravel di folder sementara lalu pindahkan isinya. Perintah pertama yang disarankan untuk Claude Code:
-
-> Baca CLAUDE.md dan docs/SCHEMA.md. Pasang Laravel 13 di folder sementara `_laravel`, pindahkan seluruh isinya (termasuk file tersembunyi) ke root repo tanpa menimpa CLAUDE.md, README.md, dan docs/, gabungkan .gitignore, lalu hapus `_laravel`. Setelah itu kerjakan Fase 1 saja, mulai dari migrasi dan model. Jangan lanjut ke Fase 2.
+```bash
+composer install
+cp .env.example .env        # lokal boleh DB_CONNECTION=sqlite
+php artisan key:generate
+php artisan migrate
+./vendor/bin/pest
+```
 
 ## Prasyarat lokal
 
