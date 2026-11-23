@@ -78,14 +78,14 @@ Target deploy: **Hostinger shared hosting paket Business** (akun yang sama denga
 
 - `document.visibilitychange` → `hidden`
 - `window.blur` (dengan debounce ±500 ms untuk mengurangi false positive)
-- Keluar fullscreen (`fullscreenchange`). Hanya berlaku di desktop; fullscreen diminta saat mulai ujian.
+- Keluar layar penuh (`fullscreenchange`), termasuk tombol Back di Android. Berlaku di **semua perangkat yang mendukung layar penuh** (laptop, Android, iPad; iPhone tidak mendukung). Layar penuh diminta saat siswa menekan "Mulai ujian", dan soal hanya tampil selama layar penuh aktif (DECISIONS #23).
 - `pagehide`
 - Saat terkunci: tampilkan layar penuh "Ujian terkunci, tunggu pengawas", sembunyikan soal, hentikan input.
 - Catat alasan dan metadata ringan (user agent, waktu klien) di payload.
 
 Keterbatasan yang sudah diterima (tidak perlu dikejar): HP kedua, screenshot, split-screen di sebagian Android.
 
-Terpasang (Fase 2): pemicu di `resources/js/exam.js` (`armLockTriggers`), endpoint `POST /ujian/{session}/kunci` (juga lewat `navigator.sendBeacon` saat `pagehide`) dan `POST /ujian/{session}/alasan`, logika di `App\Services\IntegrityService`. Setelah dibuka pengawas, siswa di desktop menekan "Lanjutkan ujian" untuk kembali ke layar penuh (browser mewajibkan klik). G-08 (Buka kunci, Buka semua, Izinkan/Tolak) dan G-09 (log kejadian dari `App\Services\SessionTimeline`).
+Terpasang (Fase 2): pemicu di `resources/js/exam.js` (`armLockTriggers`), endpoint `POST /ujian/{session}/kunci` (juga lewat `navigator.sendBeacon` saat `pagehide`) dan `POST /ujian/{session}/alasan`, logika di `App\Services\IntegrityService`. Setelah dibuka pengawas, atau kalau browser menolak layar penuh, siswa menekan "Masuk layar penuh" (browser mewajibkan klik); soal tersembunyi sampai layar penuh aktif. G-08 (Buka kunci, Buka semua, Izinkan/Tolak) dan G-09 (log kejadian dari `App\Services\SessionTimeline`).
 
 ## 7. Halaman ujian mahasiswa: ketahanan jaringan
 

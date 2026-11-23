@@ -116,6 +116,15 @@ Subdomain sudah dibuat di hPanel akun SIMTAD dengan folder bawaan `~/domains/sim
 Akses lewat `simtad.or.id/ujian/…` dialihkan (301) ke `https://ujian.simtad.or.id/…` oleh `public/.htaccess`, supaya cookie dan URL selalu memakai satu alamat. `php artisan ikhtibar:check --http` juga memeriksa alamat kedua itu (`APP_ALT_URLS`): `.env` harus 404/403 dari kedua alamat. SSL subdomain perlu dicek di hPanel.
 **PHP:** SIMTAD berjalan di PHP 7.4, dan versi PHP di hPanel berlaku untuk situs utama, jadi tidak diubah. Atas saran support Hostinger, `ujian.simtad.or.id` memakai PHP 8.4 lewat `SetHandler application/x-lsphp84` di `public/.htaccess`, dibungkus `<IfModule LiteSpeed>` supaya di server lain kode PHP tidak terkirim mentah. Batas upload dan memori juga diatur di blok yang sama. CLI, composer, dan cron memakai path lengkap PHP 8.4 (`DEPLOY_PHP`). Catatan: PHP 7.4 untuk SIMTAD sudah tidak mendapat pembaruan keamanan, dan berbagi akun dengan Ikhtibar (SECURITY §10); menaikkannya dijadwalkan terpisah.
 
+### #23 — Layar penuh di semua perangkat yang mendukung, termasuk HP
+**Status:** Diterima (2026-11-23), mengganti "layar penuh hanya di desktop" di GUIDE §6
+Uji coba di HP Samsung A13 menunjukkan layar penuh tidak pernah diminta di HP, karena kode hanya memintanya di perangkat bermouse. Atas permintaan pengguna, layar penuh kini diminta di semua perangkat yang mendukung (Chrome/Samsung Internet di Android, laptop, iPad); iPhone tidak mendukung layar penuh untuk halaman web, jadi di sana hanya pemicu kunci lain yang berlaku.
+- Browser hanya mengizinkan layar penuh dari klik siswa, jadi layar penuh diminta pada klik "Mulai ujian", bukan saat pengawas memulai.
+- **Soal hanya tampil selama layar penuh aktif.** Kalau browser menolak, atau siswa baru dibuka kuncinya, tampil layar "Masuk layar penuh" (soal tersembunyi, waktu tetap berjalan). Sebelumnya penolakan diabaikan, sehingga ujian bisa berjalan tanpa layar penuh dan pemicu `fullscreen_exit` tidak pernah aktif.
+- Keluar dari layar penuh mengunci ujian di semua perangkat (termasuk tombol Back di Android). False positive tetap bisa diterima karena pengawas ada di ruangan (#2).
+- Ditambah dukungan `webkitRequestFullscreen` untuk Safari lama.
+Diuji di Chrome (laptop dan emulasi Galaxy): mulai → layar penuh; keluar → terkunci dan dilaporkan; dibuka pengawas → "Kunci sudah dibuka pengawas" → klik → layar penuh lagi; penolakan browser → layar "Masuk layar penuh". Perlu dicoba sekali di HP Android sungguhan.
+
 ---
 
 ## Pertanyaan terbuka
