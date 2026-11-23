@@ -35,7 +35,7 @@
                 <div class="text-2xl font-extrabold">{{ $answered }} / {{ $scored }} dijawab</div>
                 <div class="text-[13px] ik-muted">
                     @if ($remaining !== null)
-                        Sisa waktu {{ sprintf('%02d:%02d', intdiv($remaining, 60), $remaining % 60) }}@if ($session->extra_minutes) (termasuk +{{ $session->extra_minutes }} menit)@endif
+                        Sisa waktu <span class="tabular-nums" wire:key="cd-{{ $session->id }}-{{ $remaining }}" x-data="ikCountdown({{ (int) $remaining }})" x-text="text">{{ sprintf('%02d:%02d', intdiv($remaining, 60), $remaining % 60) }}</span>@if ($session->extra_minutes) (termasuk +{{ $session->extra_minutes }} menit)@endif
                     @elseif ($session->submitted_at)
                         Dikumpulkan {{ $session->submitted_at->setTimezone($tz)->format('H.i') }}@if ($session->score !== null) · skor {{ \App\Filament\Resources\Exams\Pages\ExamResults::fmt((float) $session->score) }}@endif
                     @else

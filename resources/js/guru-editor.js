@@ -4,6 +4,34 @@
  * (App\Support\QuestionHtml) saat disimpan; editor ini hanya alat bantu menulis.
  */
 document.addEventListener('alpine:init', () => {
+    /*
+     * Hitung mundur "Sisa waktu" (G-08, G-09). Halaman mengambil data dari server tiap 5 detik
+     * (GUIDE §4); di antaranya angka dihitung mundur per detik di browser. Berangkat dari sisa
+     * detik yang dihitung server (bukan jam perangkat guru), jadi selisih jam tidak berpengaruh.
+     * Elemen diberi wire:key berisi nilai server, sehingga setiap polling memulai ulang dari
+     * angka server terbaru (mis. setelah tambah waktu).
+     */
+    window.Alpine.data('ikCountdown', (seconds) => ({
+        left: seconds,
+        end: 0,
+        timer: null,
+        init() {
+            this.end = Date.now() + seconds * 1000;
+            this.timer = setInterval(() => {
+                this.left = Math.max(0, Math.round((this.end - Date.now()) / 1000));
+                if (this.left === 0) clearInterval(this.timer);
+            }, 1000);
+        },
+        destroy() {
+            clearInterval(this.timer);
+        },
+        get text() {
+            const m = Math.floor(this.left / 60);
+            const s = this.left % 60;
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        },
+    }));
+
     window.Alpine.data('ikRichEditor', (key, readOnly) => ({
         key,
         readOnly,

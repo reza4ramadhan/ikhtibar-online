@@ -66,7 +66,11 @@
                                         @else
                                             <td>{{ $row['answered'] !== null ? $row['answered'].'/'.$scoredCount : '—' }}</td>
                                             <td class="tabular-nums whitespace-nowrap">
-                                                {{ $row['remaining'] !== null ? sprintf('%02d:%02d', intdiv($row['remaining'], 60), $row['remaining'] % 60) : '—' }}
+                                                @if ($row['remaining'] !== null)
+                                                    <span wire:key="cd-{{ $row['session_id'] }}-{{ $row['remaining'] }}" x-data="ikCountdown({{ (int) $row['remaining'] }})" x-text="text">{{ sprintf('%02d:%02d', intdiv($row['remaining'], 60), $row['remaining'] % 60) }}</span>
+                                                @else
+                                                    —
+                                                @endif
                                                 @if ($row['extra_minutes'])<span class="text-xs ik-muted">(+{{ $row['extra_minutes'] }})</span>@endif
                                             </td>
                                             <td>{{ $row['session_id'] ? $row['lock_count'] : '—' }}</td>

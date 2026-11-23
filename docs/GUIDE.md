@@ -58,7 +58,7 @@ Target deploy: **Hostinger shared hosting paket Business** (akun yang sama denga
 - **Saat terkunci**: kunci langsung aktif di browser. Browser lalu `POST /exam/{session}/lock` dengan alasannya.
 - **Selama terkunci**: hanya mahasiswa yang terkunci yang melakukan `GET /exam/{session}/status` setiap 3 detik, sampai status kembali `active`.
 - **Heartbeat**: siswa yang tidak terkunci memanggil endpoint simpan jawaban (`POST /ujian/{session}/jawaban`) setiap 25 detik, walau tanpa jawaban baru, sekaligus memperbarui `last_seen_at`; plus setiap kali jawaban berubah (debounce 800 ms).
-- **Halaman monitoring pengawas**: polling setiap 5 detik. Isinya daftar sesi dengan status, sisa waktu, jumlah soal terjawab, dan kunci yang aktif.
+- **Halaman monitoring pengawas**: polling setiap 5 detik. Isinya daftar sesi dengan status, sisa waktu, jumlah soal terjawab, dan kunci yang aktif. Di antara polling, "Sisa waktu" dihitung mundur per detik di browser (Alpine `ikCountdown`) mulai dari sisa detik yang dihitung server, jadi angkanya tidak melompat 5 detik dan tidak bergantung pada jam perangkat pengawas.
 - Endpoint polling harus ringan: tanpa eager-load yang tidak perlu, respons JSON kecil.
 
 ## 5. Aturan keamanan ujian (jangan dilonggarkan)
