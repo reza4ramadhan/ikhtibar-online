@@ -159,7 +159,7 @@ class ProductionCheck extends Command
                 $this->expect(in_array($status, [403, 404], true), "Tidak bisa diakses: {$path}", "HTTP {$status}; document root harus folder public/");
             }
             $home = Http::timeout(10)->get($base.'/masuk');
-            $this->expect($home->successful(), 'Halaman /masuk terbuka', 'HTTP '.$home->status());
+            $this->expect($home->successful(), 'Halaman /masuk terbuka', 'HTTP '.$home->status().($home->serverError() ? ' (PHP web mungkin belum 8.4: cek blok LiteSpeed di public/.htaccess, lalu log)' : ''));
             $this->expect(str_contains((string) $home->header('Strict-Transport-Security'), 'max-age='), 'HSTS aktif', '');
             $this->expect($home->header('X-Frame-Options') === 'DENY', 'X-Frame-Options: DENY', '');
             $plain = Http::timeout(10)->withoutRedirecting()->get(preg_replace('#^https://#', 'http://', $base).'/masuk');

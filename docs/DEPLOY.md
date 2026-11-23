@@ -15,11 +15,11 @@ Ringkasnya: aplikasi diletakkan di `~/ikhtibar` (di luar `public_html`), dan fol
 1. ✓ Subdomain `ujian.simtad.or.id` sudah dibuat di hPanel, dengan folder `~/domains/simtad.or.id/public_html/ujian`. Folder ini juga terjangkau lewat `simtad.or.id/ujian/`, karena itu kode aplikasi **tidak** ditaruh di sana (DECISIONS #22).
 2. hPanel → **Security → SSL**: pasang SSL untuk subdomain, lalu aktifkan **Force HTTPS**.
 
-### 2. PHP 8.4 dan ekstensi
-Aplikasi butuh **PHP 8.4.1 ke atas** (Symfony 8 dan spatie/activitylog; `composer.json` mewajibkan `^8.4`).
-1. hPanel → **Advanced → PHP Configuration**: pilih PHP 8.4 (atau lebih baru).
-2. Tab **PHP Extensions**: pastikan aktif `intl`, `zip`, `gd`, `fileinfo`, `pdo_mysql`, `mbstring`, `openssl`, `curl`, `xml`, `dom`, `iconv`, `zlib`.
-3. Tab **PHP Options**: `memory_limit` minimal `256M`, `upload_max_filesize` dan `post_max_size` minimal `25M` (impor PDF 20 MB).
+### 2. PHP 8.4 (tanpa mengubah SIMTAD)
+Aplikasi butuh **PHP 8.4.1 ke atas** (Symfony 8 dan spatie/activitylog; `composer.json` mewajibkan `^8.4`). SIMTAD di `simtad.or.id` memakai PHP 7.4, jadi **versi PHP di hPanel → PHP Configuration jangan diubah**.
+- **Web:** `public/.htaccess` berisi blok `<IfModule LiteSpeed>` dengan `SetHandler application/x-lsphp84`, sesuai saran support Hostinger. Blok yang sama menaikkan batas upload (25 MB) dan memori (256 MB), karena opsi PHP tingkat paket tidak ikut ke override ini. Semua ikut terpasang saat deploy; tidak ada yang perlu diatur di hPanel.
+- **Terminal, composer, dan cron:** pakai path lengkap PHP 8.4, misalnya `/opt/alt/php84/usr/bin/php` (cek dengan `ls /opt/alt/php8*/usr/bin/php`), di `DEPLOY_PHP` dan di perintah cron.
+- Ekstensi yang dibutuhkan: `intl`, `zip`, `gd`, `fileinfo`, `pdo_mysql`, `mbstring`, `openssl`, `curl`, `xml`, `dom`, `iconv`, `zlib`. `ikhtibar:check` memeriksanya untuk PHP CLI. Untuk web, halaman `/masuk` yang terbuka tanpa error menandakan PHP 8.4 dan ekstensinya aktif.
 
 ### 3. Database
 hPanel → **Databases → MySQL Databases**: buat database dan **user baru khusus Ikhtibar** (jangan memakai user SIMTAD), dengan password panjang dan unik. Nama keduanya diawali `u<angka>_`.
