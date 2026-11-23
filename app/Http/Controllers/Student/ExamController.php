@@ -178,9 +178,7 @@ class ExamController extends Controller
 
         DB::transaction(function () use ($data, $examSession, $lockAnswered) {
             foreach ($data['answers'] as $item) {
-                $clientAt = isset($item['client_saved_at'])
-                    ? CarbonImmutable::createFromTimestampMs($item['client_saved_at'])
-                    : null;
+                $clientAt = $this->clientTime($item['client_saved_at'] ?? null);
 
                 $answer = Answer::query()
                     ->where('exam_session_id', $examSession->id)
@@ -270,6 +268,21 @@ class ExamController extends Controller
         }
 
         return response()->json(['status' => $examSession->status->value]);
+    }
+
+    /**
+     * Jam perangkat siswa hanya untuk debugging dan urutan kiriman (SECURITY §5). Nilai yang tidak
+     * masuk akal (jam HP reset ke 1970, atau jauh di masa depan) diabaikan, bukan menolak jawaban.
+     */
+    private function clientTime(mixed $ms): ?CarbonImmutable
+    {
+        if (! is_numeric($ms)) {
+            return null;
+        }
+        $ms = (int) $ms;
+
+        // 2000-01-01 s/d 2100-01-01 (UTC), dalam milidetik.
+        return $ms >= 946_684_800_000 && $ms < 4_102_444_800_000 ? CarbonImmutable::createFromTimestampMs($ms) : null;
     }
 
     /** 423 terkunci, 409 belum mulai/sudah dikumpulkan, 410 waktu habis (GUIDE §5 aturan 2). */

@@ -170,7 +170,7 @@ Rumus waktu: `deadline_at = min(exams.ends_at, exams.started_at + duration_minut
 | is_correct | boolean, nullable | Diisi saat penilaian |
 | points_awarded | decimal(5,2), nullable | |
 | graded_by | FK users, nullable | Terisi = poin dinilai manual (perbaikan nilai G-10 / esai); dipertahankan saat menilai ulang |
-| client_saved_at | timestamp, nullable | Waktu di perangkat, untuk debugging sinkronisasi |
+| client_saved_at | datetime, nullable | Waktu di perangkat, untuk debugging sinkronisasi. `datetime`, bukan `timestamp`: jam perangkat siswa bisa ngawur (1970 atau lewat 2038) dan `timestamp` MySQL menolaknya. Nilai di luar 2000–2100 diabaikan (null). |
 | closed_at | timestamp, nullable | "Tutup soal yang sudah dijawab": terisi saat siswa pindah soal; jawaban tidak bisa diubah lagi |
 | | unique(exam_session_id, question_id) | Upsert idempoten |
 

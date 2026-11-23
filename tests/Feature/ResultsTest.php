@@ -57,7 +57,7 @@ it('memperbaiki nilai dengan alasan, mencatat nilai lama → baru, dan tetap ber
 
     expect((float) $this->sB->fresh()->score)->toBe(100.0);
     $log = Activity::where('event', 'result.points_corrected')->sole();
-    expect($log->properties['score'])->toBe(['old' => 25, 'new' => 100])
+    expect($log->properties['score'])->toEqual(['old' => 25, 'new' => 100]) // MySQL JSON mengurutkan ulang kunci
         ->and($log->properties['reason'])->toBe('Jawaban B juga dapat dibenarkan.')
         ->and($log->causer_id)->toBe($this->guru->id);
 

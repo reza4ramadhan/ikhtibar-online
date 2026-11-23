@@ -72,7 +72,7 @@ it('mengirim soal sesuai layout dengan bobot, tanpa kunci jawaban atau pembahasa
 
 it('menyimpan jawaban secara idempoten dan menilai saat dikumpulkan', function () {
     $s = startedSession($this->exam);
-    $payload = [['question_id' => $this->q1->id, 'option_id' => $this->q1->options[0]->id, 'client_saved_at' => 1000]];
+    $payload = [['question_id' => $this->q1->id, 'option_id' => $this->q1->options[0]->id, 'client_saved_at' => 1_795_000_000_000 + 1000]];
 
     save($s, $payload)->assertOk();
     save($s, $payload)->assertOk();
@@ -90,8 +90,8 @@ it('menyimpan jawaban secara idempoten dan menilai saat dikumpulkan', function (
 
 it('tidak menimpa jawaban yang lebih baru dengan kiriman lama', function () {
     $s = startedSession($this->exam);
-    save($s, [['question_id' => $this->q1->id, 'option_id' => $this->q1->options[2]->id, 'client_saved_at' => 2000]]);
-    save($s, [['question_id' => $this->q1->id, 'option_id' => $this->q1->options[1]->id, 'client_saved_at' => 1000]]);
+    save($s, [['question_id' => $this->q1->id, 'option_id' => $this->q1->options[2]->id, 'client_saved_at' => 1_795_000_000_000 + 2000]]);
+    save($s, [['question_id' => $this->q1->id, 'option_id' => $this->q1->options[1]->id, 'client_saved_at' => 1_795_000_000_000 + 1000]]);
 
     expect($s[0]->answers()->value('question_option_id'))->toBe($this->q1->options[2]->id);
 });
@@ -173,16 +173,16 @@ it('"Tutup soal yang sudah dijawab" ditegakkan di server', function () {
     $q1 = $this->q1;
     $q2 = $this->q2;
 
-    save($s, [['question_id' => $q1->id, 'option_id' => $q1->options[0]->id, 'client_saved_at' => 1000]])->assertOk();
+    save($s, [['question_id' => $q1->id, 'option_id' => $q1->options[0]->id, 'client_saved_at' => 1_795_000_000_000 + 1000]])->assertOk();
     // Masih di soal 1: boleh mengganti jawaban.
-    save($s, [['question_id' => $q1->id, 'option_id' => $q1->options[1]->id, 'client_saved_at' => 2000]])->assertOk();
+    save($s, [['question_id' => $q1->id, 'option_id' => $q1->options[1]->id, 'client_saved_at' => 1_795_000_000_000 + 2000]])->assertOk();
     // Pindah ke soal 2 → soal 1 tertutup.
-    save($s, [['question_id' => $q2->id, 'option_id' => $q2->options[0]->id, 'client_saved_at' => 3000]])->assertOk();
+    save($s, [['question_id' => $q2->id, 'option_id' => $q2->options[0]->id, 'client_saved_at' => 1_795_000_000_000 + 3000]])->assertOk();
 
-    save($s, [['question_id' => $q1->id, 'option_id' => $q1->options[0]->id, 'client_saved_at' => 4000]])
+    save($s, [['question_id' => $q1->id, 'option_id' => $q1->options[0]->id, 'client_saved_at' => 1_795_000_000_000 + 4000]])
         ->assertStatus(409)->assertJson(['closed_question_id' => $q1->id]);
     // Menandai ragu-ragu tanpa mengubah jawaban tetap boleh.
-    save($s, [['question_id' => $q1->id, 'option_id' => $q1->options[1]->id, 'flagged' => true, 'client_saved_at' => 5000]])->assertOk();
+    save($s, [['question_id' => $q1->id, 'option_id' => $q1->options[1]->id, 'flagged' => true, 'client_saved_at' => 1_795_000_000_000 + 5000]])->assertOk();
 
     expect($s[0]->answers()->where('question_id', $q1->id)->value('question_option_id'))->toBe($q1->options[1]->id);
     asDevice(...$s)->getJson(route('student.exam.questions', $s[0]))->assertJsonPath("answers.{$q1->id}.closed", true);
@@ -193,9 +193,23 @@ it('antrean offline: soal yang terakhir diubah dalam satu kiriman tetap terbuka'
     $s = startedSession($this->exam);
 
     save($s, [
-        ['question_id' => $this->q2->id, 'option_id' => $this->q2->options[0]->id, 'client_saved_at' => 2000],
-        ['question_id' => $this->q1->id, 'option_id' => $this->q1->options[0]->id, 'client_saved_at' => 1000],
+        ['question_id' => $this->q2->id, 'option_id' => $this->q2->options[0]->id, 'client_saved_at' => 1_795_000_000_000 + 2000],
+        ['question_id' => $this->q1->id, 'option_id' => $this->q1->options[0]->id, 'client_saved_at' => 1_795_000_000_000 + 1000],
     ])->assertOk();
 
     expect($s[0]->answers()->whereNotNull('closed_at')->pluck('question_id')->all())->toBe([$this->q1->id]);
+});
+
+it('tetap menyimpan jawaban walau jam perangkat siswa ngawur (1970 / lewat 2038)', function () {
+    $s = startedSession($this->exam);
+
+    save($s, [['question_id' => $this->q1->id, 'option_id' => $this->q1->options[0]->id, 'client_saved_at' => 1000]])->assertOk();
+    // 2049: lewat batas TIMESTAMP MySQL (2038) tetapi masuk akal → disimpan (kolom DATETIME).
+    save($s, [['question_id' => $this->q2->id, 'option_id' => $this->q2->options[0]->id, 'client_saved_at' => 2_500_000_000_000]])->assertOk();
+    // 2150: tidak masuk akal → diabaikan, jawaban tetap tersimpan.
+    save($s, [['question_id' => $this->q1->id, 'option_id' => $this->q1->options[1]->id, 'client_saved_at' => 5_700_000_000_000]])->assertOk();
+
+    expect($s[0]->answers()->count())->toBe(2)
+        ->and($s[0]->answers()->where('question_id', $this->q1->id)->value('question_option_id'))->toBe($this->q1->options[1]->id)
+        ->and($s[0]->answers()->whereNotNull('client_saved_at')->pluck('question_id')->all())->toBe([$this->q2->id]);
 });
