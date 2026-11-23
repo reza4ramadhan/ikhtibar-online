@@ -164,6 +164,15 @@ class ProductionCheck extends Command
             $this->expect($home->header('X-Frame-Options') === 'DENY', 'X-Frame-Options: DENY', '');
             $plain = Http::timeout(10)->withoutRedirecting()->get(preg_replace('#^https://#', 'http://', $base).'/masuk');
             $this->expect(in_array($plain->status(), [301, 302, 307, 308], true), 'HTTP dialihkan ke HTTPS', 'HTTP '.$plain->status().' (aktifkan "Force HTTPS" di hPanel)');
+
+            foreach ((array) config('app.alt_urls') as $alt) {
+                $alt = rtrim((string) $alt, '/');
+                $env = Http::timeout(10)->withoutRedirecting()->get($alt.'/.env')->status();
+                $this->expect(in_array($env, [301, 302, 308, 403, 404], true), "Tidak bisa diakses: {$alt}/.env", "HTTP {$env}");
+                $page = Http::timeout(10)->withoutRedirecting()->get($alt.'/masuk');
+                $this->expect(in_array($page->status(), [301, 308], true) && str_starts_with((string) $page->header('Location'), $base.'/'),
+                    "{$alt} dialihkan ke APP_URL", 'HTTP '.$page->status().' '.$page->header('Location').' (cek public/.htaccess)');
+            }
         } catch (Throwable $e) {
             $this->expect(false, 'Cek HTTP dari luar', 'gagal: '.$e->getMessage());
         }

@@ -4,10 +4,12 @@ use App\Console\Commands\ProductionCheck;
 use App\Enums\UserRole;
 use App\Models\Exam;
 use App\Models\User;
+use Illuminate\Http\Client\Request;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
 use Spatie\Activitylog\Models\Activity;
 
@@ -30,6 +32,26 @@ describe('ikhtibar:check', function () {
 
         $this->artisan('ikhtibar:check')->doesntExpectOutputToContain('belum pernah: pasang cron');
     });
+
+    it('memeriksa alamat kedua (simtad.or.id/ujian): .env tertutup dan dialihkan ke APP_URL', function (int $altStatus, ?string $location, bool $ok) {
+        config(['app.url' => 'https://ujian.simtad.or.id', 'app.alt_urls' => ['https://simtad.or.id/ujian']]);
+        Http::fake(function (Request $request) use ($altStatus, $location) {
+            return match (true) {
+                $request->url() === 'https://simtad.or.id/ujian/masuk' => Http::response('', $altStatus, array_filter(['Location' => $location])),
+                str_ends_with($request->url(), '/masuk') && str_starts_with($request->url(), 'https://') => Http::response('ok', 200, ['Strict-Transport-Security' => 'max-age=31536000', 'X-Frame-Options' => 'DENY']),
+                str_ends_with($request->url(), '/masuk') => Http::response('', 301, ['Location' => 'https://ujian.simtad.or.id/masuk']),
+                default => Http::response('', 404),
+            };
+        });
+
+        // Satu tabel = satu tulisan ke output, dan tiap tulisan hanya bisa memenuhi satu expectsOutputToContain.
+        $ok
+            ? $this->artisan('ikhtibar:check --http')->expectsOutputToContain('https://simtad.or.id/ujian dialihkan ke APP_URL')->doesntExpectOutputToContain('cek public/.htaccess')
+            : $this->artisan('ikhtibar:check --http')->expectsOutputToContain('cek public/.htaccess');
+    })->with([
+        'dialihkan' => [301, 'https://ujian.simtad.or.id/masuk', true],
+        'tidak dialihkan' => [200, null, false],
+    ]);
 
     it('menolak deploy saat ada ujian berjalan', function () {
         Exam::factory()->ready()->create(['exam_label' => 'UTS']);

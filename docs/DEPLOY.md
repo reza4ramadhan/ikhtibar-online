@@ -1,9 +1,9 @@
 # Deploy ke Hostinger — Ikhtibar Online Sekolah Dai
 
-Panduan memasang dan memperbarui aplikasi di **Hostinger Business** (akun yang sama dengan SIMTAD, DECISIONS #9, #21).
+Panduan memasang dan memperbarui aplikasi di **Hostinger Business** (akun yang sama dengan SIMTAD) di **`https://ujian.simtad.or.id`** (DECISIONS #9, #21, #22).
 Batasan hosting ada di `docs/GUIDE.md` §3; syarat keamanan produksi di `docs/SECURITY.md` §10.
 
-Ringkasnya: aplikasi diletakkan di `~/ikhtibar` (di luar `public_html`), dan document root subdomain diarahkan ke `~/ikhtibar/public` dengan symlink. Deploy dilakukan dari laptop dengan `scripts/deploy.sh`, yang mengirim kode lewat SSH (rsync) lalu menjalankan `composer install` dan migrasi di server.
+Ringkasnya: aplikasi diletakkan di `~/ikhtibar` (di luar `public_html`), dan folder subdomain `~/domains/simtad.or.id/public_html/ujian` diganti symlink ke `~/ikhtibar/public`. Deploy dilakukan dari laptop dengan `scripts/deploy.sh`, yang mengirim kode lewat SSH (rsync) lalu menjalankan `composer install` dan migrasi di server.
 
 > Hal yang ditandai **(cek)** adalah detail Hostinger yang bisa berbeda per akun. Pastikan di hPanel sebelum melanjutkan.
 
@@ -12,7 +12,7 @@ Ringkasnya: aplikasi diletakkan di `~/ikhtibar` (di luar `public_html`), dan doc
 ## A. Pemasangan pertama (sekali saja)
 
 ### 1. Subdomain dan HTTPS
-1. hPanel → **Domains → Subdomains**: buat subdomain (mis. `ujian.simtad.or.id`; nama final masih pertanyaan terbuka di DECISIONS). Catat foldernya, biasanya `~/domains/simtad.or.id/public_html/<nama>` **(cek)**.
+1. ✓ Subdomain `ujian.simtad.or.id` sudah dibuat di hPanel, dengan folder `~/domains/simtad.or.id/public_html/ujian`. Folder ini juga terjangkau lewat `simtad.or.id/ujian/`, karena itu kode aplikasi **tidak** ditaruh di sana (DECISIONS #22).
 2. hPanel → **Security → SSL**: pasang SSL untuk subdomain, lalu aktifkan **Force HTTPS**.
 
 ### 2. PHP 8.4 dan ekstensi
@@ -39,7 +39,7 @@ hPanel → **Databases → MySQL Databases**: buat database dan **user baru khus
    cd ~/ikhtibar
    cp .env.production.example .env
    chmod 600 .env
-   nano .env       # isi APP_URL, DB_*, BACKUP_PASSWORD; APP_KEY biarkan kosong
+   nano .env       # isi DB_* dan BACKUP_PASSWORD; APP_URL sudah https://ujian.simtad.or.id; APP_KEY biarkan kosong
    ```
    `BACKUP_PASSWORD` minimal 16 karakter. **Simpan juga di pengelola password lembaga**: tanpa kata sandi ini backup tidak bisa dibuka.
 6. Jalankan lagi `scripts/deploy.sh` dari laptop. Kali ini skrip memasang dependency, membuat `APP_KEY` (sekali saja), menjalankan migrasi, dan mengisi cache.
@@ -47,11 +47,14 @@ hPanel → **Databases → MySQL Databases**: buat database dan **user baru khus
 ### 5. Arahkan subdomain ke folder `public/`
 Di server, ganti folder subdomain dengan symlink ke `~/ikhtibar/public`:
 ```bash
-SUB=~/domains/simtad.or.id/public_html/<nama>    # folder dari langkah 1 (cek)
+SUB=~/domains/simtad.or.id/public_html/ujian
 ls -la "$SUB"                                     # pastikan isinya hanya file bawaan Hostinger
-mv "$SUB" "$SUB.lama" && ln -s ~/ikhtibar/public "$SUB"
+mv "$SUB" ~/ujian.lama && ln -s ~/ikhtibar/public "$SUB"
 ```
-Hanya isi `public/` yang bisa diakses dari internet. `.env`, `storage/`, dan kode lain tetap di luar jangkauan. Setelah berhasil, hapus `"$SUB.lama"`.
+- Hanya isi `public/` yang bisa diakses dari internet. `.env`, `storage/`, dan kode lain tetap di luar jangkauan.
+- Folder lama dipindah ke luar `public_html` supaya tidak bisa diakses. Hapus `~/ujian.lama` setelah situs berjalan.
+- `public/.htaccess` mengalihkan `simtad.or.id/ujian/…` ke `https://ujian.simtad.or.id/…`, jadi aplikasi hanya punya satu alamat.
+- Kalau setelah symlink halaman tampil 403/404, kemungkinan server tidak mengikuti symlink. Kembalikan folder lama (`rm "$SUB" && mv ~/ujian.lama "$SUB"`) dan beri tahu pengembang: alternatifnya, folder itu diisi salinan `public/` dengan path `index.php` disesuaikan, dan skrip deploy perlu diubah.
 
 ### 6. Cron (scheduler)
 hPanel → **Advanced → Cron Jobs**: tambah cron **setiap menit** dengan perintah (path PHP sama dengan langkah 4) **(cek)**:
@@ -69,14 +72,15 @@ Scheduler menjalankan:
 ```bash
 cd ~/ikhtibar && php artisan ikhtibar:make-admin akademik@… "Bagian Akademik"
 ```
-Password diketik tersembunyi (minimal 10 karakter). Saat login pertama di `https://<subdomain>/guru`, admin wajib mengatur MFA. Akun pengajar berikutnya dibuat dari menu **Akun guru**.
+Password diketik tersembunyi (minimal 10 karakter). Saat login pertama di `https://ujian.simtad.or.id/guru`, admin wajib mengatur MFA. Akun pengajar berikutnya dibuat dari menu **Akun guru**.
 
 ### 8. Pemeriksaan akhir
 ```bash
 php artisan ikhtibar:check --http
 ```
 Semua baris wajib harus ✓. Baris `!` adalah peringatan, misalnya DeepSeek belum diisi. Opsi `--http` mengecek dari luar:
-- `/.env` dan `/composer.json` harus 404/403,
+- `/.env` dan `/composer.json` harus 404/403 di `ujian.simtad.or.id`,
+- `simtad.or.id/ujian/.env` tidak terbuka, dan `simtad.or.id/ujian/masuk` dialihkan ke `ujian.simtad.or.id` (`APP_ALT_URLS`),
 - HTTPS dipaksa,
 - HSTS dan `X-Frame-Options` aktif.
 

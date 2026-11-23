@@ -110,6 +110,11 @@ Tidak memakai git clone di server karena repo belum punya remote, dan supaya kre
 Server butuh **PHP 8.4.1+** (bukan 8.3 seperti tertulis sebelumnya). Backup terenkripsi disimpan di server (8 terbaru) dan **disalin manual** ke penyimpanan lembaga setelah setiap ujian; tujuan otomatis di luar server (Drive/S3) bisa ditambahkan kalau lembaga sudah memilih tempatnya.
 Pemeriksaan konfigurasi dikumpulkan di `php artisan ikhtibar:check`, dan admin pertama dibuat dengan `php artisan ikhtibar:make-admin`. Seluruh langkah server sudah digladikan secara lokal (paket rilis tanpa dependency dev, `.env` produksi, MySQL): gladi ini menemukan dan memperbaiki satu bug (tanda cron disimpan sebagai objek, padahal cache produksi menolak objek).
 
+### #22 — Subdomain `ujian.simtad.or.id`; folder subdomain = symlink ke `~/ikhtibar/public`
+**Status:** Diterima (2026-11-23)
+Subdomain sudah dibuat di hPanel akun SIMTAD dengan folder bawaan `~/domains/simtad.or.id/public_html/ujian`. Folder itu juga terjangkau lewat `simtad.or.id/ujian/`, jadi **kode Laravel tidak boleh ditaruh di sana**. Kode aplikasi di `~/ikhtibar` (#21, di luar `public_html`), dan folder `public_html/ujian` diganti symlink ke `~/ikhtibar/public`. Kalau server tidak mengizinkan symlink, alternatifnya folder itu hanya berisi isi `public/` dengan path di `index.php` disesuaikan (skrip deploy perlu diubah).
+Akses lewat `simtad.or.id/ujian/…` dialihkan (301) ke `https://ujian.simtad.or.id/…` oleh `public/.htaccess`, supaya cookie dan URL selalu memakai satu alamat. `php artisan ikhtibar:check --http` juga memeriksa alamat kedua itu (`APP_ALT_URLS`): `.env` harus 404/403 dari kedua alamat. SSL subdomain perlu dicek di hPanel.
+
 ---
 
 ## Pertanyaan terbuka
@@ -117,7 +122,7 @@ Pemeriksaan konfigurasi dikumpulkan di `php artisan ikhtibar:check`, dan admin p
 - [ ] Format impor SIATA: bisa impor Excel atau tidak?
 - [ ] Konfirmasi #7 (waktu berjalan saat terkunci).
 - [ ] Nilai boleh langsung terlihat oleh mahasiswa setelah submit? (default: tidak)
-- [ ] Subdomain tujuan deploy.
+- [x] Subdomain tujuan deploy → `ujian.simtad.or.id` (#22).
 - [x] Penyedia LLM untuk impor PDF: DeepSeek (#19).
 - [ ] Masa simpan data (jawaban, log) — keputusan lembaga.
 - [ ] Kontak pelaporan celah keamanan (`docs/SECURITY.md` §18).

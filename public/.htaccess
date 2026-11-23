@@ -5,6 +5,11 @@
 
     RewriteEngine On
 
+    # Folder subdomain (public_html/ujian) juga terjangkau lewat simtad.or.id/ujian/.
+    # Alihkan ke satu alamat resmi supaya cookie dan URL konsisten (DECISIONS #22).
+    RewriteCond %{HTTP_HOST} ^(www\.)?simtad\.or\.id$ [NC]
+    RewriteRule ^(.*)$ https://ujian.simtad.or.id/$1 [R=301,L]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
