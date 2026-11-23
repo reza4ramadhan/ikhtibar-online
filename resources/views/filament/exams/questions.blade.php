@@ -11,7 +11,6 @@
         {{-- Daftar soal --}}
         <div class="ik-card">
             <h2>Daftar soal</h2>
-            @unless ($readOnly)<div class="text-[13px] ik-muted">Seret untuk mengubah urutan</div>@endunless
             <div class="flex flex-col gap-3"
                  @unless ($readOnly) x-sortable x-on:end.stop="$wire.reorder($event.target.sortable.toArray())" @endunless>
                 @forelse ($questions as $key => $q)
@@ -20,16 +19,16 @@
                             wire:click="select('{{ $key }}')" aria-current="{{ $selected === $key ? 'true' : 'false' }}">
                         <span class="min-w-0 truncate" x-sortable-handle>
                             @if ($q['type'] === 'info')
-                                <strong>i</strong> {{ \App\Support\QuestionHtml::snippet($q['body'], 32) ?: 'Blok info' }}
+                                <strong>i</strong> {{ $this::snippetFor($q) ?: 'Blok info' }}
                             @else
                                 <strong>{{ $this->numberFor($key) }}.</strong>
-                                {{ \App\Support\QuestionHtml::snippet($q['body'], 32) ?: '(belum ada teks)' }}
+                                {{ $this::snippetFor($q) ?: '(belum ada teks)' }}
                             @endif
                         </span>
                         @if ($q['type'] === 'info')
                             <span class="ik-pill ik-pill-info">Info</span>
                         @elseif ($problems)
-                            <span class="ik-pill ik-pill-bad">Kurang: {{ implode(', ', $problems) }}</span>
+                            <span class="ik-pill ik-pill-bad" title="Kurang: {{ implode(', ', $problems) }}">Kurang<span class="sr-only">: {{ implode(', ', $problems) }}</span></span>
                         @else
                             <span class="ik-pill ik-pill-ok">{{ rtrim(rtrim(number_format((float) $q['points'], 2, ',', ''), '0'), ',') }} poin</span>
                         @endif
@@ -52,10 +51,20 @@
             @if ($selected && isset($questions[$selected]))
                 @php($q = $questions[$selected])
                 @php($number = $this->numberFor($selected))
+                @php($keys = array_keys($questions))
+                @php($index = array_search($selected, $keys, true))
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <h2>{{ $q['type'] === 'info' ? 'Blok info' : 'Soal '.$number.' · '.$this::typeLabel($q['type']) }}</h2>
                     @unless ($readOnly)
                         <div class="flex gap-2">
+                            <button type="button" class="ik-btn ik-btn-icon" aria-label="Pindah ke atas" title="Pindah ke atas"
+                                    wire:click="move('{{ $selected }}', -1)" @disabled($index === 0)>
+                                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+                            </button>
+                            <button type="button" class="ik-btn ik-btn-icon" aria-label="Pindah ke bawah" title="Pindah ke bawah"
+                                    wire:click="move('{{ $selected }}', 1)" @disabled($index === count($keys) - 1)>
+                                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
+                            </button>
                             <button type="button" class="ik-btn" wire:click="duplicate('{{ $selected }}')">Duplikat</button>
                             <button type="button" class="ik-btn ik-btn-danger-text" wire:click="remove('{{ $selected }}')"
                                     wire:confirm="Hapus {{ $q['type'] === 'info' ? 'blok info' : 'soal '.$number }}?">Hapus</button>
@@ -63,39 +72,43 @@
                     @endunless
                 </div>
 
-                {{-- Editor teks dengan toolbar persis prototype G-05: B · I · Gambar · Arab (RTL). --}}
-                <div class="ik-label">
-                    <span id="body-label-{{ $selected }}">{{ $q['type'] === 'info' ? 'Isi petunjuk' : 'Teks soal (tempel dari Word: teks Arab & harakat dipertahankan)' }}</span>
+                {{-- Teks Arab: baris-baris RTL (Amiri) yang tampil di atas teks soal. --}}
+                <label class="ik-label text-[13px]">Teks Arab (opsional, kanan-ke-kiri)
+                    <textarea class="ik-field ik-arabic ik-arabic-field" dir="rtl" lang="ar" rows="3" maxlength="20000" @disabled($readOnly)
+                              wire:model.live.debounce.400ms="questions.{{ $selected }}.arabic"></textarea>
+                </label>
+
+                {{-- Teks soal dengan toolbar B · I · U. --}}
+                <div class="ik-label text-[13px]">
+                    <span id="body-label-{{ $selected }}">{{ $q['type'] === 'info' ? 'Isi petunjuk' : 'Teks soal' }}</span>
                     <div class="ik-inset ik-rich-box" wire:key="editor-{{ $selected }}" wire:ignore
                          x-data="ikRichEditor(@js($selected), @js($readOnly))">
                         @unless ($readOnly)
                             <div class="ik-rich-toolbar" role="toolbar" aria-label="Format teks soal">
-                                <button type="button" x-on:mousedown.prevent x-on:click="exec('bold')" aria-label="Tebal"><b>B</b></button>
-                                <button type="button" x-on:mousedown.prevent x-on:click="exec('italic')" aria-label="Miring"><em>I</em></button>
-                                <button type="button" x-on:mousedown.prevent x-on:click="pickImage()">Gambar</button>
-                                <button type="button" x-on:mousedown.prevent x-on:click="toggleRtl()">Arab (RTL)</button>
-                                <input type="file" class="sr-only" x-ref="file" accept="image/png,image/jpeg,image/webp" wire:model="imageUpload" tabindex="-1">
+                                <button type="button" x-on:mousedown.prevent x-on:click="exec('bold')" aria-label="Tebal" title="Tebal (Ctrl+B)"><b>B</b></button>
+                                <button type="button" x-on:mousedown.prevent x-on:click="exec('italic')" aria-label="Miring" title="Miring (Ctrl+I)"><em>I</em></button>
+                                <button type="button" x-on:mousedown.prevent x-on:click="exec('underline')" aria-label="Garis bawah" title="Garis bawah (Ctrl+U)"><u>U</u></button>
                             </div>
                         @endunless
                         <div x-ref="area" class="ik-rich" role="textbox" aria-multiline="true" aria-labelledby="body-label-{{ $selected }}"
                              contenteditable="{{ $readOnly ? 'false' : 'true' }}"></div>
                     </div>
-                    @error('imageUpload')<span class="text-sm ik-error-text">{{ $message }}</span>@enderror
-                    <span wire:loading wire:target="imageUpload" class="text-xs ik-muted">Mengunggah gambar…</span>
                 </div>
 
                 @if ($q['type'] === 'mcq')
-                    <div class="text-xs font-semibold ik-muted">Opsi (klik lingkaran untuk menandai kunci · Enter di opsi terakhir menambah opsi)</div>
+                    <div class="text-[13px] font-semibold ik-muted">Opsi — klik lingkaran untuk menandai kunci · Enter di opsi terakhir menambah opsi</div>
                     @foreach ($q['options'] as $optKey => $option)
                         <div @class(['ik-option-row', 'ik-raised-sm' => ! $option['is_correct'], 'ik-is-key' => $option['is_correct']]) wire:key="o-{{ $optKey }}">
                             <button type="button" class="ik-key" aria-label="Tandai sebagai kunci" aria-pressed="{{ $option['is_correct'] ? 'true' : 'false' }}"
                                     wire:click="setKey('{{ $selected }}', '{{ $optKey }}')" @disabled($readOnly)></button>
-                            <input type="text" class="ik-field" dir="auto" maxlength="2000" placeholder="Teks opsi" aria-label="Teks opsi" @disabled($readOnly)
+                            <input type="text" class="ik-field" dir="auto" maxlength="2000" placeholder="Opsi {{ chr(65 + $loop->index) }}" aria-label="Teks opsi {{ chr(65 + $loop->index) }}" @disabled($readOnly)
                                    wire:model.live.debounce.400ms="questions.{{ $selected }}.options.{{ $optKey }}.body"
                                    @if ($loop->last && ! $readOnly) wire:keydown.enter.prevent="addOption('{{ $selected }}')" @endif>
                             @if ($option['is_correct'])<span class="text-xs font-bold" style="color: var(--ik-sage-ink)">Kunci</span>@endif
                             @unless ($readOnly)
-                                <button type="button" class="ik-btn ik-btn-danger-text" aria-label="Hapus opsi" wire:click="removeOption('{{ $selected }}', '{{ $optKey }}')">×</button>
+                                <button type="button" class="ik-btn ik-btn-icon" aria-label="Hapus opsi {{ chr(65 + $loop->index) }}" wire:click="removeOption('{{ $selected }}', '{{ $optKey }}')">
+                                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                                </button>
                             @endunless
                         </div>
                     @endforeach

@@ -14,7 +14,6 @@ use App\Services\ExamLifecycle;
 use App\Support\ExamDeviceCookie;
 use App\Support\QuestionHtml;
 use Filament\Facades\Filament;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
@@ -86,19 +85,46 @@ it('menyimpan pengawas lain dari langkah Setelan', function () {
     expect($exam->supervisors()->pluck('users.id')->all())->toBe([$pengawas->id]);
 });
 
-it('mengunggah gambar soal ke disk privat dan menolak SVG', function () {
+it('G-05: teks Arab dan teks soal diedit terpisah tetapi disimpan sebagai satu body', function () {
     $exam = Exam::factory()->create(['created_by' => $this->guru->id]);
     $this->actingAs($this->guru);
     $page = Livewire::test(EditExamQuestions::class, ['record' => $exam->getRouteKey()])->call('add', 'mcq');
+    $key = $page->get('selected');
 
-    $page->set('imageUpload', UploadedFile::fake()->image('peta.png', 200, 100))
-        ->assertHasNoErrors()
-        ->assertDispatched('ik-image-uploaded');
-    expect(Storage::disk('local')->files('soal/'.$exam->id))->toHaveCount(1);
+    $page->set("questions.{$key}.arabic", "وَمَا خَلَقْتُ الْجِنَّ\nوَالْإِنْسَ <b>x</b>")
+        ->set("questions.{$key}.body", '<p>Ayat di atas <b>tebal</b> <i>miring</i> <u>garis</u></p>')
+        ->call('saveDraft');
 
-    $page->set('imageUpload', UploadedFile::fake()->createWithContent('x.svg', '<svg onload="alert(1)"/>'))
-        ->assertHasErrors('imageUpload');
-    expect(Storage::disk('local')->files('soal/'.$exam->id))->toHaveCount(1);
+    $body = $exam->questions()->first()->body;
+    expect($body)->toBe('<p dir="rtl">وَمَا خَلَقْتُ الْجِنَّ</p><p dir="rtl">وَالْإِنْسَ &lt;b&gt;x&lt;/b&gt;</p>'
+        .'<p dir="ltr">Ayat di atas <b>tebal</b> <i>miring</i> <u>garis</u></p>');
+
+    // Dibuka lagi: Arab kembali ke kolomnya sendiri, format teks soal tetap.
+    $reloaded = Livewire::test(EditExamQuestions::class, ['record' => $exam->getRouteKey()]);
+    $q = collect($reloaded->get('questions'))->first();
+    expect($q['arabic'])->toBe("وَمَا خَلَقْتُ الْجِنَّ\nوَالْإِنْسَ <b>x</b>")
+        ->and($q['body'])->toBe('<p dir="ltr">Ayat di atas <b>tebal</b> <i>miring</i> <u>garis</u></p>');
+});
+
+it('paragraf Arab berformat tidak dipindah ke kolom teks Arab (supaya formatnya tidak hilang)', function () {
+    [$arabic, $rest] = QuestionHtml::splitArabic('<p dir="rtl"><b>بسم الله</b></p><p dir="ltr">Soal</p>');
+
+    expect($arabic)->toBe('')->and($rest)->toBe('<p dir="rtl"><b>بسم الله</b></p><p dir="ltr">Soal</p>')
+        ->and(QuestionHtml::splitArabic('<p dir="ltr">Soal</p><p dir="rtl">آية</p>'))->toBe(['', '<p dir="ltr">Soal</p><p dir="rtl">آية</p>']);
+});
+
+it('G-05: tombol naik/turun mengubah urutan soal', function () {
+    $exam = Exam::factory()->create(['created_by' => $this->guru->id]);
+    $this->actingAs($this->guru);
+    $page = Livewire::test(EditExamQuestions::class, ['record' => $exam->getRouteKey()])
+        ->call('add', 'mcq')->call('add', 'true_false');
+    [$first, $second] = array_keys($page->get('questions'));
+
+    $page->call('move', $second, -1);
+    expect(array_keys($page->get('questions')))->toBe([$second, $first]);
+
+    $page->call('move', $second, -1); // sudah paling atas: tidak berubah
+    expect(array_keys($page->get('questions')))->toBe([$second, $first]);
 });
 
 it('gambar soal hanya untuk guru ber-MFA yang berhak dan siswa dengan sesi aktif', function () {

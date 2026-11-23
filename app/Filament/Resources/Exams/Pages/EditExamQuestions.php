@@ -15,18 +15,17 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Url;
-use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
-use Livewire\WithFileUploads;
 
 /**
  * Langkah "2. Soal" (G-05): daftar soal di kiri, editor satu soal di kanan.
  * State disimpan di Livewire sampai "Simpan draf", lalu ditulis lewat ExamQuestionWriter.
+ * "Teks Arab" dan "Teks soal" diedit terpisah, tetapi disimpan sebagai satu `body`
+ * (QuestionHtml::splitArabic/joinArabic).
  */
 class EditExamQuestions extends Page
 {
     use InteractsWithExamEditor;
     use InteractsWithRecord;
-    use WithFileUploads;
 
     protected static string $resource = ExamResource::class;
 
@@ -44,9 +43,6 @@ class EditExamQuestions extends Page
 
     /** Pesan validasi terakhir, ditampilkan di dekat tombol (toast saja mudah terlewat). */
     public ?string $saveError = null;
-
-    /** @var TemporaryUploadedFile|null "Gambar" di toolbar editor */
-    public $imageUpload = null;
 
     public function mount(int|string $record): void
     {
@@ -73,6 +69,7 @@ class EditExamQuestions extends Page
         $this->questions = [];
         foreach (app(ExamQuestionWriter::class)->toState($this->exam()) as $item) {
             $item['options'] = collect($item['options'])->mapWithKeys(fn ($o) => [Str::random(8) => $o])->all();
+            [$item['arabic'], $item['body']] = QuestionHtml::splitArabic($item['body']);
             $this->questions[Str::random(8)] = $item;
         }
 
@@ -93,29 +90,6 @@ class EditExamQuestions extends Page
         }
     }
 
-    /**
-     * Unggah gambar soal: hanya PNG/JPG/WebP (bukan SVG), maks. 2 MB, disimpan di disk privat
-     * dengan nama acak. Dilayani lewat QuestionMediaController dengan cek akses.
-     */
-    public function updatedImageUpload(): void
-    {
-        abort_if($this->readOnly() || Gate::denies('update', $this->exam()), 403);
-        $this->validate(['imageUpload' => ['required', 'file', 'max:2048', 'mimes:png,jpg,jpeg,webp', 'mimetypes:image/png,image/jpeg,image/webp']], [
-            'imageUpload.mimes' => 'Gambar harus PNG, JPG, atau WebP.',
-            'imageUpload.mimetypes' => 'Gambar harus PNG, JPG, atau WebP.',
-            'imageUpload.max' => 'Gambar maksimal 2 MB.',
-        ]);
-
-        $ext = match ($this->imageUpload->getMimeType()) {
-            'image/png' => 'png', 'image/webp' => 'webp', default => 'jpg',
-        };
-        $name = Str::random(40).'.'.$ext;
-        $this->imageUpload->storeAs('soal/'.$this->exam()->id, $name, 'local');
-        $this->imageUpload = null;
-
-        $this->dispatch('ik-image-uploaded', key: $this->selected, url: route('question-media', ['exam' => $this->exam()->id, 'file' => $name], absolute: false));
-    }
-
     public function select(string $key): void
     {
         if (isset($this->questions[$key])) {
@@ -132,6 +106,7 @@ class EditExamQuestions extends Page
         $this->questions[$key] = [
             'id' => null,
             'type' => $type,
+            'arabic' => '',
             'body' => '',
             'points' => $type === 'info' ? 0 : 1,
             'options' => $type === 'mcq'
@@ -192,6 +167,21 @@ class EditExamQuestions extends Page
         $this->dirty = true;
     }
 
+    /** Tombol ↑ / ↓ di kepala editor (G-05). */
+    public function move(string $key, int $direction): void
+    {
+        abort_if($this->readOnly() || ! isset($this->questions[$key]), 403);
+
+        $keys = array_keys($this->questions);
+        $from = array_search($key, $keys, true);
+        $to = $from + ($direction < 0 ? -1 : 1);
+        if ($to < 0 || $to >= count($keys)) {
+            return;
+        }
+        [$keys[$from], $keys[$to]] = [$keys[$to], $keys[$from]];
+        $this->reorder($keys);
+    }
+
     public function setKey(string $key, string $optionKey): void
     {
         abort_if($this->readOnly() || ! isset($this->questions[$key]['options'][$optionKey]), 403);
@@ -247,12 +237,14 @@ class EditExamQuestions extends Page
         $validator = Validator::make(['questions' => array_values($this->questions)], [
             'questions' => ['array', 'max:300'],
             'questions.*.type' => ['required', Rule::in(['mcq', 'true_false', 'info'])],
+            'questions.*.arabic' => ['nullable', 'string', 'max:20000'],
             'questions.*.body' => ['nullable', 'string', 'max:100000'],
             'questions.*.points' => ['nullable', 'numeric', 'min:0', 'max:999'],
             'questions.*.options' => ['array', 'max:8'],
             'questions.*.options.*.body' => ['nullable', 'string', 'max:2000'],
             'questions.*.tf_answer' => ['nullable', Rule::in(['true', 'false'])],
         ], [], [
+            'questions.*.arabic' => 'teks Arab',
             'questions.*.body' => 'teks soal',
             'questions.*.points' => 'poin',
             'questions.*.options' => 'opsi',
@@ -269,7 +261,11 @@ class EditExamQuestions extends Page
         $this->saveError = null;
 
         try {
-            app(ExamQuestionWriter::class)->sync($this->exam(), array_values($this->questions), auth()->user());
+            $items = array_map(fn (array $q) => [
+                ...$q,
+                'body' => QuestionHtml::joinArabic($q['arabic'] ?? '', $q['body'] ?? ''),
+            ], array_values($this->questions));
+            app(ExamQuestionWriter::class)->sync($this->exam(), $items, auth()->user());
         } catch (QuestionLockedException $e) {
             Notification::make()->danger()->title($e->getMessage())->send();
 
@@ -300,11 +296,12 @@ class EditExamQuestions extends Page
     /** Masalah kelengkapan satu soal, dari state yang sedang diedit (untuk chip di daftar). */
     public function problemsFor(array $q): array
     {
+        $hasText = QuestionHtml::hasContent($q['body']) || trim((string) ($q['arabic'] ?? '')) !== '';
         if ($q['type'] === 'info') {
-            return QuestionHtml::hasContent($q['body']) ? [] : ['teks'];
+            return $hasText ? [] : ['teks'];
         }
         $problems = [];
-        if (! QuestionHtml::hasContent($q['body'])) {
+        if (! $hasText) {
             $problems[] = 'teks';
         }
         if ($q['type'] === 'mcq') {
@@ -337,6 +334,13 @@ class EditExamQuestions extends Page
         }
 
         return null;
+    }
+
+    /** Cuplikan di daftar soal: teks soal, atau teks Arab kalau teks soal kosong. */
+    public static function snippetFor(array $q, int $limit = 32): string
+    {
+        return QuestionHtml::snippet($q['body'], $limit)
+            ?: QuestionHtml::snippet(QuestionHtml::joinArabic($q['arabic'] ?? '', ''), $limit);
     }
 
     public static function typeLabel(string $type): string

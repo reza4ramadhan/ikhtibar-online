@@ -10,10 +10,10 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
 
 /**
- * Isi soal berformat (G-05: B, I, Gambar, Arab RTL). SECURITY §8: disanitasi dengan
+ * Isi soal berformat (G-05: Teks Arab + Teks soal dengan B, I, U). SECURITY §8: disanitasi dengan
  * allowlist saat DISIMPAN (model Question) dan lagi saat DITAMPILKAN ke siswa.
  *
- * Yang diizinkan: <p dir>, <br>, <strong>/<b>, <em>/<i>, <img src alt> dengan src hanya
+ * Yang diizinkan: <p dir>, <br>, <strong>/<b>, <em>/<i>, <u>, <img src alt> dengan src hanya
  * dari rute media soal aplikasi ini. Setiap paragraf diberi dir="rtl"/"ltr" eksplisit
  * (bukan dir="auto") supaya CSS bisa memilih font Arab.
  */
@@ -38,10 +38,11 @@ class QuestionHtml
             ->allowElement('b')
             ->allowElement('em')
             ->allowElement('i')
+            ->allowElement('u')
             ->allowElement('img', ['src', 'alt'])
             // Pembungkus inline dari browser/Word: tag & atributnya dibuang, ISInya dipertahankan
             // (tanpa ini sanitizer membuang teks di dalam <span style=…> buatan Chrome).
-            ->blockElement('span')->blockElement('font')->blockElement('u')->blockElement('a')
+            ->blockElement('span')->blockElement('font')->blockElement('a')
             ->blockElement('sub')->blockElement('sup')->blockElement('small')->blockElement('mark')
             ->blockElement('h1')->blockElement('h2')->blockElement('h3')->blockElement('h4')
             ->blockElement('ul')->blockElement('ol')->blockElement('li')->blockElement('blockquote')
@@ -59,7 +60,7 @@ class QuestionHtml
 
     public static function isHtml(string $text): bool
     {
-        return (bool) preg_match('/<\s*(p|div|br|strong|b|em|i|img|span)\b/i', $text);
+        return (bool) preg_match('/<\s*(p|div|br|strong|b|em|i|u|img|span)\b/i', $text);
     }
 
     public static function fromPlainText(string $text): string
@@ -90,6 +91,77 @@ class QuestionHtml
         $text = preg_replace('/\s+/u', ' ', static::toPlainText($html));
 
         return Str::limit($text, $limit) ?: (str_contains((string) $html, '<img') ? '(gambar)' : '');
+    }
+
+    /**
+     * G-05 memisahkan "Teks Arab" dan "Teks soal", tetapi di DB tetap satu `body`:
+     * teks Arab = paragraf dir="rtl" di awal body. Hanya paragraf berisi teks polos
+     * (tanpa format/gambar) yang diambil, supaya membuka-lalu-menyimpan tidak menghapus format.
+     *
+     * @return array{0: string, 1: string} [teks Arab (baris dipisah \n), sisa body HTML]
+     */
+    public static function splitArabic(?string $html): array
+    {
+        $html = trim((string) $html);
+        if ($html === '' || ! static::isHtml($html)) {
+            return ['', $html];
+        }
+
+        $doc = new DOMDocument('1.0', 'UTF-8');
+        $doc->loadHTML('<?xml encoding="UTF-8"><body>'.$html.'</body>', LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_HTML_NODEFDTD);
+        $body = $doc->getElementsByTagName('body')->item(0);
+
+        $lines = [];
+        $rest = '';
+        $taking = true;
+        foreach (iterator_to_array($body->childNodes) as $node) {
+            if ($taking && $node instanceof DOMElement && $node->tagName === 'p'
+                && strtolower($node->getAttribute('dir')) === 'rtl' && static::isPlainParagraph($node)) {
+                $lines[] = $node->textContent;
+
+                continue;
+            }
+            if ($taking && $node->nodeType === XML_TEXT_NODE && trim($node->textContent) === '') {
+                continue;
+            }
+            $taking = false;
+            $rest .= $doc->saveHTML($node);
+        }
+
+        $arabic = trim(implode("\n", $lines), "\n");
+
+        return [$arabic, $arabic === '' ? $html : $rest];
+    }
+
+    /** Kebalikan splitArabic(): setiap baris teks Arab menjadi <p dir="rtl"> di depan body. */
+    public static function joinArabic(?string $arabic, ?string $body): string
+    {
+        $arabic = trim(str_replace("\r", '', (string) $arabic), "\n");
+        if (trim($arabic) === '') {
+            return (string) $body;
+        }
+
+        $paragraphs = implode('', array_map(
+            fn (string $line) => '<p dir="rtl">'.(trim($line) === '' ? '<br>' : e($line)).'</p>',
+            explode("\n", $arabic),
+        ));
+
+        return $paragraphs.(string) $body;
+    }
+
+    private static function isPlainParagraph(DOMElement $p): bool
+    {
+        foreach ($p->childNodes as $child) {
+            if ($child->nodeType === XML_TEXT_NODE) {
+                continue;
+            }
+            // <br> hanya boleh sebagai isi baris kosong; "a<br>b" akan kehilangan pemisah barisnya.
+            if (! ($child instanceof DOMElement && $child->tagName === 'br' && trim($p->textContent) === '')) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public static function isRtl(string $text): bool

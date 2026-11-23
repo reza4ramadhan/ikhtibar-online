@@ -724,6 +724,18 @@
 }
 
 /* ---------- G-05 editor teks soal ---------- */
+.ik-btn-icon {
+    width: 40px;
+    padding: 0;
+    justify-content: center;
+    flex: none;
+}
+.ik-arabic-field {
+    resize: vertical;
+    min-height: 136px;
+    font-size: 24px;
+    line-height: 40px;
+}
 .ik-rich-box {
     border-radius: 14px;
     padding: 16px;
@@ -785,8 +797,4 @@
     border-radius: 12px;
     margin: 4px 0;
 }
-.ik-rich:empty::before,
-.ik-rich > p:only-child:has(> br:only-child)::before {
-    content: 'Tulis atau tempel teks soal di sini…';
-    color: var(--ik-muted);
-}
+

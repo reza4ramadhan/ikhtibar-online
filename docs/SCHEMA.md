@@ -108,7 +108,7 @@ Alur status: `draft → ready → open → closed → archived`. `ready → draf
 |---|---|---|
 | exam_id | FK exams, cascade | index(exam_id, sort_order) |
 | type | enum `mcq`,`true_false`,`info` | `info` = blok petunjuk, tidak dinilai |
-| body | longText | HTML tersanitasi (DECISIONS #16): `p[dir]`, `br`, `b/strong`, `i/em`, `img` dari `/media/soal/…`; bisa berisi teks Arab |
+| body | longText | HTML tersanitasi (DECISIONS #16, #18): `p[dir]`, `br`, `b/strong`, `i/em`, `u`, `img` dari `/media/soal/…`; "Teks Arab" G-05 = paragraf `dir="rtl"` di awal |
 | explanation | text, nullable | Pembahasan (tidak pernah dikirim ke siswa selama ujian) |
 | points | decimal(5,2), default 1 | Bobot. `info` selalu 0 |
 | sort_order | smallint unsigned | |

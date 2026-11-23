@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Exams;
 
+use App\Enums\ExamStatus;
 use App\Filament\Resources\Exams\Pages\CreateExam;
 use App\Filament\Resources\Exams\Pages\EditExam;
 use App\Filament\Resources\Exams\Pages\EditExamQuestions;
@@ -14,6 +15,7 @@ use App\Filament\Resources\Exams\Schemas\ExamForm;
 use App\Filament\Resources\Exams\Tables\ExamsTable;
 use App\Models\Exam;
 use App\Models\User;
+use App\Services\ExamReadiness;
 use BackedEnum;
 use Filament\Pages\Enums\SubNavigationPosition;
 use Filament\Resources\Pages\Page;
@@ -44,11 +46,25 @@ class ExamResource extends Resource
 
     public static function getRecordSubNavigation(Page $page): array
     {
-        return $page->generateNavigationItems([
+        $items = $page->generateNavigationItems([
             EditExam::class,
             EditExamQuestions::class,
             EditExamSettings::class,
         ]);
+
+        // "3. Setelan & cek 4": jumlah masalah kelengkapan, seperti prototype G-05.
+        $record = method_exists($page, 'getRecord') ? $page->getRecord() : null;
+        $problems = $record instanceof Exam && $record->status === ExamStatus::Draft
+            ? count(app(ExamReadiness::class)->problems($record)) : 0;
+        if ($problems > 0) {
+            foreach ($items as $item) {
+                if ($item->getLabel() === EditExamSettings::getNavigationLabel()) {
+                    $item->badge((string) $problems, 'danger');
+                }
+            }
+        }
+
+        return $items;
     }
 
     public static function form(Schema $schema): Schema

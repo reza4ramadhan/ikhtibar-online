@@ -101,7 +101,7 @@ Di luar cakupan (sudah diterima): HP kedua, screenshot, kamera, split-screen And
 ## 8. Validasi input dan output
 
 - **XSS**: Blade selalu memakai `{{ }}`. `{!! !!}` hanya boleh untuk HTML yang sudah disanitasi di server.
-  - Isi soal memakai rich text (DECISIONS #16): disanitasi saat **disimpan** (model `Question`) dengan allowlist `App\Support\QuestionHtml` (`symfony/html-sanitizer`), lalu disanitasi lagi saat ditampilkan.
+  - Isi soal memakai rich text (DECISIONS #16, #18; tag format `b/strong`, `i/em`, `u`): disanitasi saat **disimpan** (model `Question`) dengan allowlist `App\Support\QuestionHtml` (`symfony/html-sanitizer`), lalu disanitasi lagi saat ditampilkan.
 - **SQL injection**: hanya Eloquent atau Query Builder dengan binding. Dilarang menyisipkan variabel ke `DB::raw()` atau `whereRaw()` tanpa binding.
 - **CSRF**: proteksi bawaan Laravel tetap aktif. Request `fetch` dari halaman ujian menyertakan header `X-CSRF-TOKEN`.
 - **Upload PDF**: validasi `mimetypes:application/pdf` (berdasarkan isi file, bukan ekstensi), maksimal 20 MB, simpan dengan nama acak di disk privat, dan jangan pernah dieksekusi atau disajikan langsung.

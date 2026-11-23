@@ -1,5 +1,5 @@
 /*
- * Editor teks soal (G-05): toolbar B · I · Gambar · Arab (RTL), seperti prototype.
+ * Editor "Teks soal" (G-05): toolbar B · I · U. Teks Arab punya kolom sendiri di atasnya.
  * Panel guru memakai Alpine bawaan Livewire. Hasil HTML selalu disanitasi di server
  * (App\Support\QuestionHtml) saat disimpan; editor ini hanya alat bantu menulis.
  */
@@ -18,7 +18,7 @@ document.addEventListener('alpine:init', () => {
             this.ensureParagraph();
 
             area.addEventListener('focus', () => {
-                // <p> untuk baris baru dan <b>/<i> (bukan <span style>) untuk format.
+                // <p> untuk baris baru dan <b>/<i>/<u> (bukan <span style>) untuk format.
                 document.execCommand('defaultParagraphSeparator', false, 'p');
                 document.execCommand('styleWithCSS', false, false);
                 this.ensureParagraph();
@@ -37,12 +37,9 @@ document.addEventListener('alpine:init', () => {
                 const sel = window.getSelection();
                 if (sel.rangeCount && area.contains(sel.anchorNode)) this.savedRange = sel.getRangeAt(0).cloneRange();
             });
-            window.addEventListener('ik-image-uploaded', (e) => {
-                if (e.detail?.key === this.key) this.insertImage(e.detail.url);
-            });
         },
 
-        /** Teks selalu berada di dalam paragraf, supaya Enter dan "Arab (RTL)" bekerja per baris. */
+        /** Teks selalu berada di dalam paragraf, supaya Enter membuat baris (<p>) baru. */
         ensureParagraph() {
             const area = this.$refs.area;
             if (area.innerHTML.trim() === '' || area.innerHTML.trim() === '<br>') {
@@ -84,49 +81,6 @@ document.addEventListener('alpine:init', () => {
         exec(command) {
             this.restore();
             document.execCommand(command);
-            this.sync();
-        },
-
-        /** "Arab (RTL)": balik arah paragraf yang sedang dipilih. */
-        toggleRtl() {
-            this.restore();
-            let block = this.currentBlock();
-            if (!block) {
-                document.execCommand('formatBlock', false, 'p');
-                block = this.currentBlock();
-            }
-            if (block) block.setAttribute('dir', block.getAttribute('dir') === 'rtl' ? 'ltr' : 'rtl');
-            this.sync();
-        },
-
-        currentBlock() {
-            const sel = window.getSelection();
-            let node = sel.rangeCount ? sel.anchorNode : null;
-            while (node && node !== this.$refs.area) {
-                if (node.nodeType === 1 && ['P', 'DIV'].includes(node.tagName)) return node;
-                node = node.parentNode;
-            }
-            return null;
-        },
-
-        pickImage() {
-            this.restore();
-            this.$refs.file.click();
-        },
-
-        insertImage(url) {
-            this.restore();
-            const img = document.createElement('img');
-            img.src = url;
-            img.alt = '';
-            const sel = window.getSelection();
-            if (sel.rangeCount && this.$refs.area.contains(sel.anchorNode)) {
-                const range = sel.getRangeAt(0);
-                range.collapse(false);
-                range.insertNode(img);
-            } else {
-                this.$refs.area.appendChild(img);
-            }
             this.sync();
         },
     }));
