@@ -85,6 +85,12 @@ Mengikuti prototype G-05 terbaru. Editor soal punya dua kolom: "Teks Arab (opsio
 Di DB tetap satu `questions.body` (tidak ada kolom baru): setiap baris teks Arab disimpan sebagai `<p dir="rtl">` di awal body (`QuestionHtml::joinArabic`), dan dipisah lagi saat dibuka (`splitArabic`). Paragraf RTL yang berformat atau berisi gambar tidak dipindah ke kolom Arab supaya formatnya tidak hilang. Karena itu halaman siswa, penilaian, ekspor, dan cetak tidak berubah. Allowlist sanitasi ditambah `<u>`. Gambar yang sudah ada di soal tetap tampil (rute media dan aturan aksesnya tidak berubah).
 Tambahan dari prototype: tombol ↑/↓ di kepala editor, pil "Kurang" (detailnya di tooltip), placeholder "Opsi A/B/…", tombol "Tutup" di kepala editor ujian, status ujian sebagai pil di eyebrow, dan jumlah masalah kelengkapan sebagai badge di langkah "3. Setelan & cek".
 
+### #19 — Impor soal dari PDF: DeepSeek, draf ditinjau per soal di editor G-05
+**Status:** Diterima (2026-11-23)
+Penyedia model: **DeepSeek** (`deepseek-flash`, saat ini DeepSeek-V4.1-Flash), dipilih pengguna. DeepSeek tidak menerima PDF langsung di dalam request; PDF diunggah ke Files API-nya dengan `purpose = text_recognition` (DeepSeek yang membaca PDF, termasuk teks Arab), lalu dirujuk dengan `file_id` di Chat Completions dengan JSON mode. Ini tetap memenuhi GUIDE §10 (tidak mengekstrak teks dengan library PHP). File di DeepSeek dihapus setelah dipakai dan kedaluwarsa sendiri dalam 1 jam. Biaya kecil: parsing 1,5 yuan per 1.000 halaman plus token. Saldo DeepSeek harus terisi; kalau habis, batch gagal dengan pesan "Saldo DeepSeek habis".
+Format keluaran ditambah `type` (`mcq`/`true_false`) dan `arabic` (masuk ke kolom "Teks Arab", #18), dibungkus objek `{"questions": [...]}` karena JSON mode mewajibkan objek. Soal esai dan blok info tidak diimpor. Catatan AI per soal disimpan di `questions.ai_notes` (tidak pernah dikirim ke siswa).
+Prototype tidak punya frame untuk impor, jadi tampilannya memakai komponen design system yang ada di G-05: tombol "Impor dari PDF" di bawah daftar soal, kartu status impor di atas editor (polling 5 detik selama diproses), pil "Draf AI", dan kotak "Draf dari impor AI" dengan tombol **Setujui soal**. Persetujuan per soal (tanpa "setujui semua") supaya setiap soal benar-benar diperiksa. Saat menyimpan, editor tidak menghapus soal hasil impor yang selesai setelah halaman dibuka.
+
 ---
 
 ## Pertanyaan terbuka
@@ -93,7 +99,7 @@ Tambahan dari prototype: tombol ↑/↓ di kepala editor, pil "Kurang" (detailny
 - [ ] Konfirmasi #7 (waktu berjalan saat terkunci).
 - [ ] Nilai boleh langsung terlihat oleh mahasiswa setelah submit? (default: tidak)
 - [ ] Subdomain tujuan deploy.
-- [ ] Penyedia LLM untuk impor PDF.
+- [x] Penyedia LLM untuk impor PDF: DeepSeek (#19).
 - [ ] Masa simpan data (jawaban, log) — keputusan lembaga.
 - [ ] Kontak pelaporan celah keamanan (`docs/SECURITY.md` §18).
 - [ ] Perangkat mahasiswa: HP, laptop, atau campuran?

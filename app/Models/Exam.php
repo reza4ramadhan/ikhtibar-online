@@ -115,6 +115,11 @@ class Exam extends Model
         return $this->hasMany(Question::class)->orderBy('sort_order')->orderBy('id');
     }
 
+    public function importBatches(): HasMany
+    {
+        return $this->hasMany(ImportBatch::class);
+    }
+
     public function sessions(): HasMany
     {
         return $this->hasMany(ExamSession::class);

@@ -9,4 +9,6 @@ use Illuminate\Support\Facades\Schedule;
 
 Schedule::command('exams:expire-overdue')->everyMinute()->withoutOverlapping();
 
+Schedule::command('imports:prune')->daily();
+
 Schedule::command('queue:work --stop-when-empty --max-time=50')->everyMinute()->withoutOverlapping();

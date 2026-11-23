@@ -7,6 +7,35 @@
         <div class="ik-notice ik-inset" role="status"><strong class="ik-error-text">Ada perubahan yang belum disimpan.</strong> Tekan <strong>Simpan draf</strong> sebelum meninggalkan halaman.</div>
     @endif
 
+    {{-- Impor soal dari PDF (Fase 3): status batch. Polling hanya selama ada yang diproses. --}}
+    @php($imports = $this->visibleImports())
+    @if ($imports->isNotEmpty())
+        <div class="flex flex-col gap-3" @if ($pendingBatchIds) wire:poll.5s="pollImports" @endif>
+            @foreach ($imports as $batch)
+                <div class="ik-notice ik-inset flex flex-wrap items-center justify-between gap-3" wire:key="import-{{ $batch->id }}"
+                     role="{{ $batch->status === \App\Enums\ImportStatus::Failed ? 'alert' : 'status' }}">
+                    <span class="min-w-0">
+                        @switch($batch->status)
+                            @case(\App\Enums\ImportStatus::Failed)
+                                <strong class="ik-error-text">Impor gagal:</strong> {{ $batch->original_name }} — {{ $batch->error }}
+                                @break
+                            @case(\App\Enums\ImportStatus::NeedsReview)
+                                <strong>Impor dari {{ $batch->original_name }}:</strong>
+                                {{ $batch->draft_count }} dari {{ $batch->question_count }} soal belum ditinjau. Soal bertanda <span class="ik-pill ik-pill-bad">Draf AI</span> wajib diperiksa dan disetujui sebelum lobi bisa dibuka.
+                                @break
+                            @default
+                                <strong>Membaca {{ $batch->original_name }}…</strong> AI sedang menyusun soal (biasanya 1–3 menit). Halaman ini boleh ditinggal.
+                                @if ($batch->error)<span class="ik-muted">{{ $batch->error }}</span>@endif
+                        @endswitch
+                    </span>
+                    @if ($batch->status === \App\Enums\ImportStatus::Failed)
+                        <button type="button" class="ik-btn" wire:click="dismissImport({{ $batch->id }})">Tutup</button>
+                    @endif
+                </div>
+            @endforeach
+        </div>
+    @endif
+
     <section class="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)] items-start">
         {{-- Daftar soal --}}
         <div class="ik-card">
@@ -27,6 +56,8 @@
                         </span>
                         @if ($q['type'] === 'info')
                             <span class="ik-pill ik-pill-info">Info</span>
+                        @elseif (($q['status'] ?? 'approved') === 'draft')
+                            <span class="ik-pill ik-pill-bad" title="Hasil impor AI, belum disetujui">Draf AI</span>
                         @elseif ($problems)
                             <span class="ik-pill ik-pill-bad" title="Kurang: {{ implode(', ', $problems) }}">Kurang<span class="sr-only">: {{ implode(', ', $problems) }}</span></span>
                         @else
@@ -42,6 +73,7 @@
                     <button type="button" class="ik-btn" wire:click="add('mcq')">+ Pilihan ganda</button>
                     <button type="button" class="ik-btn" wire:click="add('true_false')">+ Benar/salah</button>
                     <button type="button" class="ik-btn" wire:click="add('info')">+ Blok info</button>
+                    {{ $this->importPdfAction }}
                 </div>
             @endunless
         </div>
@@ -53,6 +85,8 @@
                 @php($number = $this->numberFor($selected))
                 @php($keys = array_keys($questions))
                 @php($index = array_search($selected, $keys, true))
+                {{-- wire:key per soal: kunci lokal dibuat ulang setelah simpan, jadi field harus dirender ulang. --}}
+                <div class="contents" wire:key="pane-{{ $selected }}">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <h2>{{ $q['type'] === 'info' ? 'Blok info' : 'Soal '.$number.' · '.$this::typeLabel($q['type']) }}</h2>
                     @unless ($readOnly)
@@ -71,6 +105,26 @@
                         </div>
                     @endunless
                 </div>
+
+                @if (($q['status'] ?? 'approved') === 'draft')
+                    {{-- Draf impor AI (GUIDE §10): wajib ditinjau dan disetujui pengajar. --}}
+                    @php($confidence = $q['ai_confidence'])
+                    <div class="ik-notice ik-inset flex flex-wrap items-center justify-between gap-3" role="status">
+                        <span class="min-w-0">
+                            <strong>Draf dari impor AI</strong>
+                            @if ($confidence !== null)
+                                · keyakinan <span @class(['ik-error-text' => $confidence < 0.7])>{{ (int) round($confidence * 100) }}%</span>
+                            @endif
+                            <br><span class="text-[13px]">Periksa teks, opsi, dan kunci jawaban; kunci dari AI hanya usulan.</span>
+                            @if (filled($q['ai_notes']))
+                                <br><span class="text-[13px]"><strong>Catatan AI:</strong> {{ $q['ai_notes'] }}</span>
+                            @endif
+                        </span>
+                        @unless ($readOnly)
+                            <button type="button" class="ik-btn ik-btn-sage" wire:click="approve('{{ $selected }}')" wire:loading.attr="disabled">Setujui soal</button>
+                        @endunless
+                    </div>
+                @endif
 
                 {{-- Teks Arab: baris-baris RTL (Amiri) yang tampil di atas teks soal. --}}
                 <label class="ik-label text-[13px]">Teks Arab (opsional, kanan-ke-kiri)
@@ -137,6 +191,7 @@
                         <span class="text-[13px] ik-muted pb-3">Tanpa nilai minus</span>
                     </div>
                 @endif
+                </div>
             @else
                 <p class="ik-muted">Pilih soal di kiri, atau tambahkan soal baru.</p>
             @endif
@@ -158,4 +213,5 @@
             </button>
         @endif
     </div>
+    <x-filament-actions::modals />
 </x-filament-panels::page>

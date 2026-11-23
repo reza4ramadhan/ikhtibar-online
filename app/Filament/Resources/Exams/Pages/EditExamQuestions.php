@@ -2,15 +2,25 @@
 
 namespace App\Filament\Resources\Exams\Pages;
 
+use App\Contracts\QuestionExtractor;
+use App\Enums\ImportStatus;
+use App\Enums\QuestionStatus;
 use App\Exceptions\QuestionLockedException;
 use App\Filament\Resources\Exams\ExamResource;
 use App\Filament\Resources\Exams\Pages\Concerns\InteractsWithExamEditor;
+use App\Models\ImportBatch;
 use App\Services\ExamQuestionWriter;
+use App\Services\QuestionImport\QuestionImporter;
 use App\Support\QuestionHtml;
+use Filament\Actions\Action;
+use Filament\Forms\Components\FileUpload;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -44,10 +54,18 @@ class EditExamQuestions extends Page
     /** Pesan validasi terakhir, ditampilkan di dekat tombol (toast saja mudah terlewat). */
     public ?string $saveError = null;
 
+    /** @var list<int> id soal yang dimuat editor; soal lain (hasil impor baru) tidak ikut terhapus saat simpan. */
+    public array $knownIds = [];
+
+    /** @var list<int> batch impor yang masih diproses, untuk mendeteksi yang baru selesai. */
+    public array $pendingBatchIds = [];
+
     public function mount(int|string $record): void
     {
         $this->record = $this->resolveRecord($record);
         $this->loadState();
+        $this->pendingBatchIds = $this->exam()->importBatches()
+            ->whereIn('status', [ImportStatus::Queued, ImportStatus::Processing])->pluck('id')->all();
     }
 
     public static function canAccess(array $parameters = []): bool
@@ -67,7 +85,9 @@ class EditExamQuestions extends Page
         $previousIndex = $this->selected !== null ? array_search($this->selected, array_keys($this->questions), true) : false;
 
         $this->questions = [];
+        $this->knownIds = [];
         foreach (app(ExamQuestionWriter::class)->toState($this->exam()) as $item) {
+            $this->knownIds[] = $item['id'];
             $item['options'] = collect($item['options'])->mapWithKeys(fn ($o) => [Str::random(8) => $o])->all();
             [$item['arabic'], $item['body']] = QuestionHtml::splitArabic($item['body']);
             $this->questions[Str::random(8)] = $item;
@@ -113,6 +133,9 @@ class EditExamQuestions extends Page
                 ? collect(range(1, 4))->mapWithKeys(fn () => [Str::random(8) => ['id' => null, 'body' => '', 'is_correct' => false]])->all()
                 : [],
             'tf_answer' => $type === 'true_false' ? 'true' : null,
+            'status' => 'approved',
+            'ai_confidence' => null,
+            'ai_notes' => null,
         ];
         $this->selected = $key;
         $this->dirty = true;
@@ -218,6 +241,141 @@ class EditExamQuestions extends Page
         $this->dirty = true;
     }
 
+    /**
+     * "Setujui soal" untuk draf impor AI (GUIDE §10): hanya kalau soal sudah lengkap,
+     * lalu langsung disimpan (dan tercatat di audit log lewat ExamQuestionWriter).
+     */
+    public function approve(string $key): void
+    {
+        abort_if($this->readOnly() || ! isset($this->questions[$key]), 403);
+        if (($this->questions[$key]['status'] ?? 'approved') !== 'draft') {
+            return;
+        }
+
+        $problems = $this->problemsFor($this->questions[$key]);
+        if ($problems !== []) {
+            $this->saveError = $this->labelFor($key).': lengkapi dulu ('.implode(', ', $problems).') sebelum disetujui.';
+            Notification::make()->danger()->title('Belum bisa disetujui')->body($this->saveError)->send();
+
+            return;
+        }
+
+        $this->questions[$key]['status'] = 'approved';
+        if (! $this->persist()) {
+            $this->questions[$key]['status'] = 'draft';
+        }
+    }
+
+    public function importPdfAction(): Action
+    {
+        $extractor = app(QuestionExtractor::class);
+
+        return Action::make('importPdf')
+            ->label('Impor dari PDF')
+            ->color('gray')
+            ->visible(fn () => ! $this->readOnly())
+            ->disabled(! $extractor->configured())
+            ->tooltip($extractor->configured() ? null : 'Impor AI belum dikonfigurasi (DEEPSEEK_API_KEY)')
+            ->modalHeading('Impor soal dari PDF')
+            ->modalDescription('AI membaca PDF dan menyusun soal pilihan ganda dan benar/salah sebagai draf. Setiap soal wajib Anda periksa dan setujui; kunci dari AI hanya usulan. Biasanya selesai dalam 1–3 menit.')
+            ->modalSubmitActionLabel('Unggah dan proses')
+            ->schema([
+                FileUpload::make('pdf')
+                    ->label('File PDF soal')
+                    ->disk('local')
+                    ->directory('imports')
+                    ->visibility('private')
+                    ->acceptedFileTypes(['application/pdf'])
+                    ->maxSize(20 * 1024)
+                    ->storeFileNamesIn('original_name')
+                    ->helperText('PDF, maksimal 20 MB.')
+                    ->required(),
+            ])
+            ->action(function (array $data, Action $action) {
+                $exam = $this->exam();
+                abort_if($this->readOnly() || Gate::denies('update', $exam), 403);
+                $path = (string) $data['pdf'];
+
+                $limiterKey = 'import-pdf:'.auth()->id();
+                if (RateLimiter::tooManyAttempts($limiterKey, 10)) {
+                    Storage::disk('local')->delete($path);
+                    Notification::make()->danger()->title('Terlalu banyak unggahan')
+                        ->body('Batas 10 impor per jam. Coba lagi nanti.')->send();
+                    $action->halt();
+                }
+                RateLimiter::hit($limiterKey, 3600);
+
+                try {
+                    $batch = app(QuestionImporter::class)->start($exam, $path, (string) ($data['original_name'] ?? 'soal.pdf'), auth()->user());
+                } catch (QuestionLockedException $e) {
+                    Notification::make()->danger()->title($e->getMessage())->send();
+
+                    return;
+                }
+
+                $this->pendingBatchIds[] = $batch->id;
+                if ($batch->refresh()->status->isPending()) {
+                    Notification::make()->success()->title('PDF diunggah')->body('Soal sedang dibaca AI. Draf akan muncul di daftar soal.')->send();
+                } else {
+                    // Queue `sync` (lokal/test): batch langsung selesai.
+                    $this->pollImports();
+                }
+            });
+    }
+
+    /** Dipanggil wire:poll selama ada impor yang diproses. */
+    public function pollImports(): void
+    {
+        if ($this->pendingBatchIds === []) {
+            return;
+        }
+
+        $batches = $this->exam()->importBatches()->whereIn('id', $this->pendingBatchIds)->get();
+        $finished = $batches->reject(fn (ImportBatch $b) => $b->status->isPending());
+        $this->pendingBatchIds = $batches->filter(fn (ImportBatch $b) => $b->status->isPending())->pluck('id')->values()->all();
+
+        $added = $finished->where('status', ImportStatus::NeedsReview)->sum('question_count');
+        if ($added > 0) {
+            if ($this->dirty) {
+                Notification::make()->success()->title("{$added} soal hasil impor siap")
+                    ->body('Tekan Simpan draf untuk memuatnya ke daftar soal.')->persistent()->send();
+            } else {
+                $this->loadState();
+                Notification::make()->success()->title("{$added} soal hasil impor masuk sebagai draf")
+                    ->body('Periksa dan setujui satu per satu.')->send();
+            }
+        }
+        if ($finished->contains('status', ImportStatus::Failed)) {
+            Notification::make()->danger()->title('Impor PDF gagal')->body('Lihat keterangan di atas daftar soal.')->send();
+        }
+    }
+
+    public function dismissImport(int $batchId): void
+    {
+        $batch = $this->exam()->importBatches()->whereKey($batchId)->where('status', ImportStatus::Failed)->first();
+        if ($batch !== null) {
+            $batch->dismissed_at = now();
+            $batch->save();
+        }
+    }
+
+    /** Batch yang ditampilkan di atas daftar soal: sedang diproses, gagal, atau belum selesai ditinjau. */
+    public function visibleImports(): Collection
+    {
+        return $this->exam()->importBatches()
+            ->whereNull('dismissed_at')
+            ->whereIn('status', [ImportStatus::Queued, ImportStatus::Processing, ImportStatus::Failed, ImportStatus::NeedsReview])
+            ->withCount(['questions as draft_count' => fn ($query) => $query->where('status', QuestionStatus::Draft)])
+            ->latest('id')->limit(5)->get();
+    }
+
+    private function labelFor(string $key): string
+    {
+        $n = $this->numberFor($key);
+
+        return $n ? 'Soal '.$n : 'Blok info';
+    }
+
     public function saveAndContinue(): void
     {
         if ($this->persist()) {
@@ -243,6 +401,7 @@ class EditExamQuestions extends Page
             'questions.*.options' => ['array', 'max:8'],
             'questions.*.options.*.body' => ['nullable', 'string', 'max:2000'],
             'questions.*.tf_answer' => ['nullable', Rule::in(['true', 'false'])],
+            'questions.*.status' => ['nullable', Rule::in(['draft', 'approved'])],
         ], [], [
             'questions.*.arabic' => 'teks Arab',
             'questions.*.body' => 'teks soal',
@@ -265,7 +424,7 @@ class EditExamQuestions extends Page
                 ...$q,
                 'body' => QuestionHtml::joinArabic($q['arabic'] ?? '', $q['body'] ?? ''),
             ], array_values($this->questions));
-            app(ExamQuestionWriter::class)->sync($this->exam(), $items, auth()->user());
+            app(ExamQuestionWriter::class)->sync($this->exam(), $items, auth()->user(), $this->knownIds);
         } catch (QuestionLockedException $e) {
             Notification::make()->danger()->title($e->getMessage())->send();
 

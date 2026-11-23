@@ -798,3 +798,14 @@
     margin: 4px 0;
 }
 
+
+/* Unggah file (impor PDF, G-05): area seret-lepas memakai bidang cekung design system. */
+.fi-fo-file-upload .filepond--panel-root {
+    background: var(--ik-sunken);
+    box-shadow: var(--ik-inset);
+    border: 0;
+    border-radius: 14px;
+}
+.fi-fo-file-upload .filepond--root { border: 0; box-shadow: none; }
+.fi-fo-file-upload .filepond--drop-label { color: var(--ik-muted); }
+.fi-fo-file-upload .filepond--drop-label .filepond--label-action { color: var(--ik-sage-ink); font-weight: 700; text-decoration-color: currentColor; }

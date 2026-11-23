@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Contracts\QuestionExtractor;
 use App\Models\User;
+use App\Services\QuestionImport\DeepSeekQuestionExtractor;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -20,7 +22,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(QuestionExtractor::class, fn () => new DeepSeekQuestionExtractor((array) config('services.deepseek')));
     }
 
     /**

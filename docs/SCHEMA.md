@@ -114,8 +114,9 @@ Alur status: `draft → ready → open → closed → archived`. `ready → draf
 | sort_order | smallint unsigned | |
 | status | enum `draft`,`approved`, default `approved` | Soal AI masuk sebagai `draft`; ujian tidak bisa `ready` selama ada draft |
 | source | enum `manual`,`ai_import`, default `manual` | |
-| import_batch_id | bigint, nullable | FK ke `import_batches` ditambahkan di Fase 3 |
-| ai_confidence | decimal(3,2), nullable | |
+| import_batch_id | FK import_batches, nullable, null on delete | Asal soal hasil impor AI |
+| ai_confidence | decimal(3,2), nullable | Keyakinan AI 0–1 (ditampilkan ke pengajar saat meninjau) |
+| ai_notes | text, nullable | Catatan AI untuk pengajar. Tidak pernah dikirim ke siswa (`$hidden`) |
 | created_by | FK users | |
 | approved_by | FK users, nullable | |
 | approved_at | timestamp, nullable | |
@@ -211,16 +212,18 @@ Permintaan pindah perangkat: siswa memilih nama yang sudah dipakai di perangkat 
 ### import_batches
 | Kolom | Tipe | Catatan |
 |---|---|---|
-| exam_id | FK exams | Soal hasil impor masuk ke ujian ini sebagai `draft` |
+| exam_id | FK exams, cascade | Soal hasil impor masuk ke ujian ini sebagai `draft`. index(exam_id, status) |
 | uploaded_by | FK users | |
-| file_path | string | Disimpan di disk `local` (bukan public) |
+| file_path | string, nullable | Disk `local` (bukan public), nama acak di `imports/` |
 | original_name | string | |
-| status | enum `queued`,`processing`,`needs_review`,`done`,`failed` | |
-| provider | string | contoh: `anthropic` |
-| model | string | |
+| status | enum `queued`,`processing`,`needs_review`,`done`,`failed` | `needs_review` = draf sudah dibuat; `done` = semua draf disetujui/dihapus |
+| provider | string(40) | `deepseek` (DECISIONS #19) |
+| model | string(80) | contoh: `deepseek-flash` |
 | question_count | smallint, nullable | |
 | raw_response | longText, nullable | |
-| error | text, nullable | |
+| error | text, nullable | Pesan untuk pengajar (Bahasa Indonesia) |
+| file_deleted_at | timestamp, nullable | PDF sumber sudah dihapus (setelah ditinjau/gagal, atau 30 hari) |
+| dismissed_at | timestamp, nullable | Kartu "Impor gagal" ditutup pengajar |
 
 ## Audit
 

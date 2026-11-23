@@ -224,6 +224,8 @@ Selain test di `docs/GUIDE.md` §12:
 - [x] Ekspor Excel menulis teks sebagai string eksplisit, jadi sel yang diawali `=`, `+`, `-`, `@` tidak menjadi formula. (`ResultsTest`)
 - [x] HTML berbahaya (`<script>`, `onerror=`) di isi soal tersanitasi. (`PrototypeAlignmentTest`)
 - [x] Perubahan nilai setelah `final` tanpa alasan ditolak, dan perubahan yang sah tercatat di audit log. (`ResultsTest`)
+- [x] Keluaran AI dengan field tak dikenal, kunci ganda, atau bentuk salah ditolak seluruhnya; HTML dari AI di-escape; soal AI selalu `draft` dan hanya disetujui per soal oleh pengajar (tercatat di audit log). (`QuestionImportTest`)
+- [x] Upload impor hanya PDF, maksimal 20 MB, nama acak di disk privat, 10 per jam per user; PDF sumber dihapus setelah ditinjau atau 30 hari. (`QuestionImportTest`)
 
 ## 18. Melaporkan celah keamanan
 

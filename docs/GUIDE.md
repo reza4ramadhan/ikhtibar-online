@@ -115,9 +115,12 @@ Terpasang (Fase 2): pemicu di `resources/js/exam.js` (`armLockTriggers`), endpoi
 
 ## 10. Impor soal dari PDF dengan AI (Fase 3)
 
-Alur: upload PDF → `import_batches` (status `queued`) → job memanggil API LLM dengan **PDF dikirim langsung** (jangan ekstrak teks dengan library PHP, karena teks Arab sering rusak) → JSON terstruktur → draft soal (`status = draft`, `source = ai_import`) → **pengajar wajib review dan approve** setiap soal → baru masuk bank soal.
+Alur: upload PDF → `import_batches` (status `queued`) → job memanggil API LLM dengan **PDF dikirim langsung** (jangan ekstrak teks dengan library PHP, karena teks Arab sering rusak) → JSON terstruktur → draft soal (`status = draft`, `source = ai_import`) → **pengajar wajib review dan approve** setiap soal → baru bisa dipakai di ujian (soal milik ujian, DECISIONS #12).
 
-- Format keluaran yang diminta dari model: `[{ "body", "options": [{ "body", "is_correct" }], "confidence", "notes" }]`. Validasi dengan JSON schema; kalau gagal, batch berstatus `failed` dengan pesan error.
+- Penyedia: **DeepSeek** (`deepseek-flash`, DECISIONS #19). PDF diunggah utuh ke Files API DeepSeek (`purpose = text_recognition`; DeepSeek yang membaca PDF-nya), dirujuk dengan `file_id`, lalu dihapus dari DeepSeek setelah selesai.
+- Format keluaran yang diminta dari model: `{"questions": [{ "type", "arabic", "body", "options": [{ "body", "is_correct" }], "confidence", "notes" }]}` (`type` = `mcq`/`true_false`; `arabic` masuk ke kolom "Teks Arab"). Divalidasi ketat oleh `App\Services\QuestionImport\ImportSchema` (field tak dikenal ditolak); kalau gagal, batch berstatus `failed` dengan pesan error.
+- Alur di aplikasi: tombol "Impor dari PDF" di editor G-05 → `ProcessImportBatch` (queue, dicoba ulang saat 429/5xx) → soal "Draf AI" di daftar soal, dengan keyakinan dan catatan AI → pengajar memeriksa lalu menekan **Setujui soal** per soal (hanya kalau soal lengkap; tercatat di audit log). Tidak ada "setujui semua". Lobi tidak bisa dibuka selama ada draf.
+- PDF sumber disimpan di disk `local` dengan nama acak, dihapus saat semua drafnya selesai ditinjau atau gagal, dan paling lama 30 hari (`imports:prune`, harian).
 - Simpan respons mentah di `import_batches.raw_response` untuk debugging.
 - API key hanya di `.env` server, tidak pernah dikirim ke browser.
 - Panggilan API dibungkus interface (`App\Contracts\QuestionExtractor`) supaya penyedia model bisa diganti.
@@ -175,4 +178,3 @@ Sebelum dipakai ujian sungguhan: **uji beban** dengan ±40 akun simulasi di host
 - Format impor SIATA (perlu dicek apakah SIATA bisa impor Excel).
 - Apakah nilai boleh langsung ditampilkan ke mahasiswa setelah submit (default: tidak; diatur per ujian).
 - Subdomain tujuan deploy.
-- Penyedia LLM untuk impor PDF.

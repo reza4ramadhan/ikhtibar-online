@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Soal milik satu ujian (DECISIONS #12). */
 #[Fillable(['type', 'body', 'explanation', 'points', 'sort_order'])]
-#[Hidden(['explanation'])]
+#[Hidden(['explanation', 'ai_notes', 'ai_confidence'])]
 class Question extends Model
 {
     use HasFactory;
@@ -98,6 +98,11 @@ class Question extends Model
     public function exam(): BelongsTo
     {
         return $this->belongsTo(Exam::class);
+    }
+
+    public function importBatch(): BelongsTo
+    {
+        return $this->belongsTo(ImportBatch::class);
     }
 
     public function options(): HasMany

@@ -2,12 +2,16 @@
 
 namespace App\Services;
 
+use App\Enums\QuestionStatus;
 use App\Enums\QuestionType;
 use App\Exceptions\QuestionLockedException;
 use App\Models\Exam;
 use App\Models\Question;
 use App\Models\QuestionOption;
 use App\Models\User;
+use App\Services\QuestionImport\QuestionImporter;
+use App\Support\Audit;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -18,7 +22,12 @@ use Illuminate\Support\Facades\DB;
  * Bentuk state per soal:
  * ['id' => ?int, 'type' => mcq|true_false|info, 'body' => string, 'points' => numeric,
  *  'options' => [['id' => ?int, 'body' => string, 'is_correct' => bool], ...],   // mcq
- *  'tf_answer' => 'true'|'false']                                                 // true_false
+ *  'tf_answer' => 'true'|'false',                                                 // true_false
+ *  'status' => 'draft'|'approved']   // draf impor AI; 'approved' di state = disetujui pengajar
+ *
+ * Draf impor AI (GUIDE §10) hanya berubah menjadi `approved` lewat state ini, dan tercatat
+ * di audit log. Soal yang belum pernah dimuat editor (mis. hasil impor yang selesai saat guru
+ * sedang mengedit) tidak dihapus, tetapi dipindah ke akhir daftar.
  */
 class ExamQuestionWriter
 {
@@ -38,17 +47,23 @@ class ExamQuestionWriter
             'tf_answer' => $q->type === QuestionType::TrueFalse
                 ? ($q->options->firstWhere('is_correct', true)?->body === 'Salah' ? 'false' : 'true')
                 : null,
+            'status' => $q->status->value,
+            'ai_confidence' => $q->ai_confidence === null ? null : (float) $q->ai_confidence,
+            'ai_notes' => $q->ai_notes,
         ])->values()->all();
     }
 
-    /** @param  array<int|string, array<string, mixed>>  $state */
-    public function sync(Exam $exam, array $state, User $author): void
+    /**
+     * @param  array<int|string, array<string, mixed>>  $state
+     * @param  list<int>|null  $knownIds  id soal yang dimuat editor; null = semua soal ujian
+     */
+    public function sync(Exam $exam, array $state, User $author, ?array $knownIds = null): void
     {
         if (! $exam->status->questionsEditable()) {
             throw new QuestionLockedException;
         }
 
-        DB::transaction(function () use ($exam, $state, $author) {
+        DB::transaction(function () use ($exam, $state, $author, $knownIds) {
             $existing = $exam->questions()->with('options')->get()->keyBy('id');
             $keep = [];
 
@@ -59,6 +74,15 @@ class ExamQuestionWriter
                     $question = new Question;
                     $question->exam()->associate($exam);
                     $question->created_by = $author->id;
+                    // Salinan (Duplikat) dari draf AI tetap draf sampai disetujui.
+                    $question->status = ($item['status'] ?? 'approved') === 'draft' ? QuestionStatus::Draft : QuestionStatus::Approved;
+                }
+                $approving = $question->exists && $question->status === QuestionStatus::Draft
+                    && ($item['status'] ?? 'draft') === 'approved';
+                if ($approving) {
+                    $question->status = QuestionStatus::Approved;
+                    $question->approved_by = $author->id;
+                    $question->approved_at = now();
                 }
                 $question->fill([
                     'type' => $type,
@@ -71,14 +95,33 @@ class ExamQuestionWriter
                 $keep[] = $question->id;
 
                 $this->syncOptions($question, $type, $item);
+
+                if ($approving) {
+                    Audit::log('question.approved', $question, [
+                        'exam_id' => $exam->id,
+                        'import_batch_id' => $question->import_batch_id,
+                        'ai_confidence' => $question->ai_confidence === null ? null : (float) $question->ai_confidence,
+                    ]);
+                }
             }
 
-            $existing->except($keep)->each(function (Question $q) {
+            // Soal yang belum dimuat editor: tetap ada, di akhir daftar.
+            $unseen = $knownIds === null ? new EloquentCollection : $existing->except($keep)->except($knownIds);
+            $order = count($keep);
+            foreach ($unseen->sortBy('sort_order') as $q) {
+                $q->setRelation('exam', $exam);
+                $q->sort_order = $order++;
+                $q->save();
+            }
+
+            $existing->except($keep)->except($unseen->modelKeys())->each(function (Question $q) {
                 $q->setRelation('exam', $q->exam);
                 $q->options->each->delete();
                 $q->delete();
             });
         });
+
+        app(QuestionImporter::class)->settle($exam);
     }
 
     private function syncOptions(Question $question, QuestionType $type, array $item): void
