@@ -38,6 +38,7 @@ Di luar cakupan (sudah diterima): HP kedua, screenshot, kamera, split-screen And
 
 - Password di-hash dengan hasher bawaan Laravel (bcrypt/argon2). Jangan pernah menyimpan atau me-log password mentah.
 - **Admin dan pengajar wajib MFA** (TOTP). Terpasang: MFA bawaan Filament 5 (`AppAuthentication`, dengan kode pemulihan), diwajibkan di panel `/guru` (`isRequired: true`). Admin bisa mereset MFA akun lain dari menu Akun guru.
+  - **Pengecualian (DECISIONS #24):** admin bisa menonaktifkan MFA untuk akun **pengajar** tertentu dari menu Akun guru (alasan wajib, tercatat di audit log `user.mfa_disabled`; autentikator akun itu ikut dihapus). Akun **admin selalu wajib MFA**. Ditegakkan oleh `App\Http\Middleware\EnsureMfaWhenRequired`; kolom `users.mfa_required` tidak fillable. `ikhtibar:check` menampilkan peringatan selama ada akun tanpa kewajiban MFA.
 - **Siswa tidak punya akun dan password** (DECISIONS #10). Siswa masuk dengan kode ujian lalu memilih nama; identitasnya adalah `device_token` sesi (§5). Semua aturan password di bawah hanya untuk admin dan pengajar.
 - Panjang password minimal 10 karakter, dicek dengan `Password::defaults()` termasuk `uncompromised()`.
 - Regenerasi session saat login (`$request->session()->regenerate()`) dan invalidasi saat logout.
@@ -230,6 +231,7 @@ Selain test di `docs/GUIDE.md` §12:
 - [x] Ekspor Excel menulis teks sebagai string eksplisit, jadi sel yang diawali `=`, `+`, `-`, `@` tidak menjadi formula. (`ResultsTest`)
 - [x] HTML berbahaya (`<script>`, `onerror=`) di isi soal tersanitasi. (`PrototypeAlignmentTest`)
 - [x] Perubahan nilai setelah `final` tanpa alasan ditolak, dan perubahan yang sah tercatat di audit log. (`ResultsTest`)
+- [x] MFA opsional hanya untuk pengajar, hanya oleh admin, wajib beralasan dan tercatat; admin tetap wajib MFA; `mfa_required` tidak bisa di-mass-assign. (`OptionalMfaTest`)
 - [x] Keluaran AI dengan field tak dikenal, kunci ganda, atau bentuk salah ditolak seluruhnya; HTML dari AI di-escape; soal AI selalu `draft` dan hanya disetujui per soal oleh pengajar (tercatat di audit log). (`QuestionImportTest`)
 - [x] Upload impor hanya PDF, maksimal 20 MB, nama acak di disk privat, 10 per jam per user; PDF sumber dihapus setelah ditinjau atau 30 hari. (`QuestionImportTest`)
 

@@ -20,7 +20,7 @@ use Illuminate\Notifications\Notifiable;
 
 /**
  * Admin atau pengajar. Siswa tidak punya akun (DECISIONS #10), lihat Student.
- * `role` dan `is_active` sengaja tidak fillable (SECURITY §4).
+ * `role`, `is_active`, dan `mfa_required` sengaja tidak fillable (SECURITY §4).
  */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token', 'app_authentication_secret', 'app_authentication_recovery_codes'])]
@@ -29,7 +29,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     /** @use HasFactory<UserFactory> */
     use HasFactory, InteractsWithAppAuthentication, InteractsWithAppAuthenticationRecovery, Notifiable;
 
-    protected $attributes = ['is_active' => true];
+    protected $attributes = ['is_active' => true, 'mfa_required' => true];
 
     protected function casts(): array
     {
@@ -39,6 +39,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
             'password' => 'hashed',
             'role' => UserRole::class,
             'is_active' => 'boolean',
+            'mfa_required' => 'boolean',
         ];
     }
 
@@ -47,6 +48,15 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     {
         return $this->is_active
             && in_array($this->role, [UserRole::Admin, UserRole::Pengajar], true);
+    }
+
+    /**
+     * MFA wajib untuk semua admin, dan untuk pengajar kecuali dinonaktifkan admin (DECISIONS #24).
+     * Kolom `mfa_required` sengaja tidak fillable.
+     */
+    public function requiresMfa(): bool
+    {
+        return $this->isAdmin() || $this->mfa_required !== false;
     }
 
     public function isAdmin(): bool

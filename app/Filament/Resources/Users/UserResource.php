@@ -5,10 +5,12 @@ namespace App\Filament\Resources\Users;
 use App\Enums\UserRole;
 use App\Filament\Resources\Users\Pages\ManageUsers;
 use App\Models\User;
+use App\Support\Audit;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
@@ -69,8 +71,15 @@ class UserResource extends Resource
                 TextColumn::make('role')->label('Peran')->badge()
                     ->formatStateUsing(fn (UserRole $state) => $state === UserRole::Admin ? 'Admin' : 'Pengajar'),
                 IconColumn::make('is_active')->label('Aktif')->boolean(),
-                IconColumn::make('app_authentication_secret')->label('MFA')->boolean()
-                    ->getStateUsing(fn (User $record) => filled($record->app_authentication_secret)),
+                TextColumn::make('mfa_status')->label('MFA')->badge()
+                    ->getStateUsing(fn (User $record) => match (true) {
+                        filled($record->app_authentication_secret) => 'Aktif',
+                        ! $record->requiresMfa() => 'Tidak wajib',
+                        default => 'Belum diatur',
+                    })
+                    ->color(fn (string $state) => match ($state) {
+                        'Aktif' => 'success', 'Tidak wajib' => 'warning', default => 'gray',
+                    }),
                 TextColumn::make('last_login_at')->label('Login terakhir')
                     ->dateTime('d M Y H.i', config('app.display_timezone'))->placeholder('—'),
             ])
@@ -84,7 +93,33 @@ class UserResource extends Resource
                     ->action(function (User $record) {
                         $record->saveAppAuthenticationSecret(null);
                         $record->saveAppAuthenticationRecoveryCodes(null);
+                        Audit::log('user.mfa_reset', $record);
                         Notification::make()->title('MFA direset')->success()->send();
+                    }),
+                // DECISIONS #24: MFA opsional per akun pengajar; admin selalu wajib MFA.
+                Action::make('disableMfa')->label('Nonaktifkan MFA')->icon(Heroicon::OutlinedShieldExclamation)->color('warning')
+                    ->visible(fn (User $record) => $record->isPengajar() && $record->mfa_required && ! $record->is(auth()->user()))
+                    ->modalHeading('Nonaktifkan MFA untuk akun ini?')
+                    ->modalDescription('Pengajar ini bisa login hanya dengan email dan kata sandi. Kalau kata sandinya bocor, orang lain bisa membuka soal, mengubah kunci, atau mengubah nilai ujian yang ia pegang. Aplikasi autentikator yang sudah diatur ikut dihapus. Tercatat di audit log.')
+                    ->schema([Textarea::make('reason')->label('Alasan (wajib)')->required()->minLength(5)->maxLength(500)])
+                    ->modalSubmitActionLabel('Nonaktifkan MFA')
+                    ->action(function (User $record, array $data) {
+                        $record->mfa_required = false;
+                        $record->save();
+                        $record->saveAppAuthenticationSecret(null);
+                        $record->saveAppAuthenticationRecoveryCodes(null);
+                        Audit::log('user.mfa_disabled', $record, [], $data['reason']);
+                        Notification::make()->title('MFA dinonaktifkan untuk '.$record->name)->warning()->send();
+                    }),
+                Action::make('requireMfa')->label('Wajibkan MFA')->icon(Heroicon::OutlinedShieldCheck)->color('success')
+                    ->visible(fn (User $record) => $record->isPengajar() && ! $record->mfa_required)
+                    ->requiresConfirmation()
+                    ->modalDescription('Pengajar ini wajib mengatur aplikasi autentikator saat login berikutnya.')
+                    ->action(function (User $record) {
+                        $record->mfa_required = true;
+                        $record->save();
+                        Audit::log('user.mfa_required', $record);
+                        Notification::make()->title('MFA diwajibkan lagi untuk '.$record->name)->success()->send();
                     }),
             ]);
     }

@@ -125,6 +125,15 @@ Uji coba di HP Samsung A13 menunjukkan layar penuh tidak pernah diminta di HP, k
 - Ditambah dukungan `webkitRequestFullscreen` untuk Safari lama.
 Diuji di Chrome (laptop dan emulasi Galaxy): mulai → layar penuh; keluar → terkunci dan dilaporkan; dibuka pengawas → "Kunci sudah dibuka pengawas" → klik → layar penuh lagi; penolakan browser → layar "Masuk layar penuh". Perlu dicoba sekali di HP Android sungguhan.
 
+### #24 — MFA opsional per akun pengajar
+**Status:** Diterima (2026-11-23), melonggarkan SECURITY §3 untuk pengajar
+Pengguna meminta opsi menonaktifkan MFA karena memasukkan kode setiap login merepotkan; bentuk yang dipilih adalah **opsional per akun**, bukan global.
+- Hanya admin, dari menu Akun guru: **Nonaktifkan MFA** (alasan wajib) dan **Wajibkan MFA**. Keduanya tercatat di audit log (`user.mfa_disabled`, `user.mfa_required`); reset MFA kini juga tercatat (`user.mfa_reset`).
+- Hanya untuk akun **pengajar**. Akun **admin selalu wajib MFA** (`User::requiresMfa()`), karena admin bisa mengubah semua ujian dan nilai.
+- Menonaktifkan MFA juga menghapus autentikator akun itu, supaya kode benar-benar tidak diminta lagi. Pengajar tetap bisa mengaktifkannya sendiri dari Profil.
+- Teknis: panel tetap `isRequired: true`; middleware penegaknya diganti `EnsureMfaWhenRequired` yang melewati akun dengan `mfa_required = false`. Rute di luar tata letak panel (pratinjau, lembar jawaban) memakai middleware yang sama.
+Risiko yang diterima: kata sandi pengajar tanpa MFA yang bocor cukup untuk membuka soal dan mengubah kunci atau nilai ujian yang ia pegang (SECURITY §2 baris 5). Mitigasi: hanya akun tertentu, beralasan, tercatat, dan ditandai "Tidak wajib" di daftar akun serta di `ikhtibar:check`.
+
 ---
 
 ## Pertanyaan terbuka

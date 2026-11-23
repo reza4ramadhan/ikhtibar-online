@@ -144,8 +144,11 @@ class ProductionCheck extends Command
     {
         $active = User::query()->where('is_active', true);
         $this->expect((clone $active)->exists(), 'Ada akun guru/admin aktif', 'php artisan ikhtibar:make-admin <email> "<nama>"');
-        $withoutMfa = (clone $active)->whereNull('app_authentication_secret')->count();
-        $this->warnUnless($withoutMfa === 0, 'Semua akun aktif sudah MFA', "{$withoutMfa} akun belum mengatur MFA (akan diminta saat login)");
+        $accounts = (clone $active)->get();
+        $pending = $accounts->filter(fn (User $u) => $u->requiresMfa() && blank($u->app_authentication_secret))->count();
+        $this->warnUnless($pending === 0, 'Akun wajib MFA sudah mengatur MFA', "{$pending} akun belum mengatur MFA (akan diminta saat login)");
+        $optional = $accounts->reject(fn (User $u) => $u->requiresMfa())->count();
+        $this->warnUnless($optional === 0, 'MFA wajib untuk semua akun', "{$optional} akun pengajar tanpa kewajiban MFA (dinonaktifkan admin, DECISIONS #24)");
     }
 
     private function checkExams(): void
