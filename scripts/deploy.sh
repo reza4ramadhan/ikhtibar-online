@@ -76,10 +76,12 @@ if [ -n "${DRY_RUN:-}" ]; then
     exit 0
 fi
 
+# Deploy pertama = aplikasi belum terpasang lengkap (vendor/ belum ada), termasuk saat skrip
+# dijalankan ulang setelah membuat .env.
 FIRST_DEPLOY=0
-if ! remote "test -f artisan" 2>/dev/null; then
+if ! remote "test -f vendor/autoload.php" 2>/dev/null; then
     FIRST_DEPLOY=1
-    echo "Server belum berisi aplikasi: deploy pertama."
+    echo "Aplikasi belum terpasang lengkap di server: deploy pertama."
 fi
 
 if [ "$FIRST_DEPLOY" = "0" ] && [ "${FORCE:-0}" != "1" ]; then
