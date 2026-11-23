@@ -102,7 +102,7 @@ Terpasang (Fase 2): pemicu di `resources/js/exam.js` (`armLockTriggers`), endpoi
 - Pilihan ganda dinilai otomatis saat submit: `skor = (jumlah poin benar / total poin) × 100`, dua desimal, skala 0–100 (sama dengan rekap nilai yang dipakai sekarang).
 - Bobot per soal: `questions.points` (default 1). Blok `info` tidak dihitung. Soal `true_false` dinilai seperti pilihan ganda.
 - Perbaikan manual (G-10 "Perbaiki nilai"): `answers.points_awarded` diisi pengajar dan `answers.graded_by` terisi; `ScoringService` mempertahankan poin manual saat menilai ulang (mis. setelah "Perbaiki kunci"). Logika ada di `ResultsService`.
-- Esai (Fase 4): `points_awarded` diisi pengajar. Skor akhir baru final setelah semua esai dikoreksi (`exam_sessions.grading_status`).
+- Esai (Fase 4, **ditunda**, DECISIONS #20): `points_awarded` diisi pengajar. Skor akhir baru final setelah semua esai dikoreksi (`exam_sessions.grading_status`).
 - Logika penilaian ada di **satu service class** (`App\Services\ScoringService`) dan wajib punya test.
 
 ## 9. Ekspor nilai
@@ -131,7 +131,7 @@ Alur: upload PDF → `import_batches` (status `queued`) → job memanggil API LL
 1. **Fase 1 (MVP, nilai cepat)**: login pengajar/admin dan peran, master data (mata pelajaran, periode, user pengajar), kelas & siswa + impor dari Excel (G-03), editor ujian dengan soal pilihan ganda, benar/salah, dan blok info (G-04–G-07), lobi dan mulai serentak (G-08 Lobi, S-01–S-03), halaman ujian dengan autosave dan timer server (S-04, S-06), penilaian otomatis, hasil dan ekspor Excel (G-10).
 2. **Fase 2 (integritas)**: pemicu kunci, endpoint lock/status, halaman monitoring pengawas, buka kunci, tambah waktu, satu perangkat per sesi.
 3. **Fase 3**: impor soal dari PDF dengan AI.
-4. **Fase 4**: soal esai dan koreksi manual, analisis butir soal (tingkat kesulitan, daya beda).
+4. **Fase 4**: analisis butir soal (tingkat kesulitan, daya beda, sebaran jawaban, reliabilitas KR-20) di tab "Analisis butir" G-10 dan lembar Excel "Analisis butir" (`App\Services\ItemAnalysis`, DECISIONS #20). Soal esai dan koreksi manual **ditunda** sampai dibutuhkan.
 
 Selesaikan dan uji satu fase sebelum masuk fase berikutnya.
 
@@ -147,7 +147,9 @@ Selesaikan dan uji satu fase sebelum masuk fase berikutnya.
 - Nama yang sudah dipakai tidak bisa dipilih lagi.
 - Soal milik ujian `open`/`closed` tidak bisa diedit.
 
-Sebelum dipakai ujian sungguhan: **uji beban** dengan ±40 akun simulasi di hosting, lalu pantau Resource Usage di hPanel.
+Sebelum dipakai ujian sungguhan:
+- **Uji beban** dengan ±40 akun simulasi di hosting, lalu pantau Resource Usage di hPanel.
+- **Uji impor PDF dengan DeepSeek sungguhan** (Fase 3 baru diuji dengan API tiruan): isi saldo dan `DEEPSEEK_API_KEY`, impor satu PDF ujian asli, dan periksa ketepatan teks Arab berharakat serta kunci jawabannya.
 
 ## 13. Panel guru (Filament)
 

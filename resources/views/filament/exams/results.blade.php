@@ -7,7 +7,7 @@
 @endphp
 <x-filament-panels::page>
     <nav class="flex flex-wrap gap-3" aria-label="Bagian hasil">
-        @foreach (['rekap' => 'Rekap', 'jawaban' => 'Jawaban per siswa', 'kunci' => 'Perbaiki kunci'] as $key => $label)
+        @foreach (['rekap' => 'Rekap', 'jawaban' => 'Jawaban per siswa', 'kunci' => 'Perbaiki kunci', 'analisis' => 'Analisis butir'] as $key => $label)
             <button type="button" wire:click="$set('tab', '{{ $key }}')" aria-current="{{ $tab === $key ? 'page' : 'false' }}"
                     class="ik-tab">{{ $label }}</button>
         @endforeach
@@ -164,6 +164,93 @@
                 @endif
             </div>
         </section>
+    @elseif ($tab === 'analisis')
+        {{-- Analisis butir soal (Fase 4, DECISIONS #20). Prototype belum punya frame; memakai komponen G-10. --}}
+        @php($items = collect($analysis['items']))
+        @php($reliability = $analysis['reliability'])
+        @if ($analysis['participants'] === 0)
+            <div class="ik-notice ik-inset">Belum ada siswa yang mengumpulkan. Analisis butir muncul setelah ada jawaban yang dikumpulkan.</div>
+        @else
+            <section class="grid gap-6 xl:grid-cols-2 items-start">
+                    <div class="ik-card ik-stack">
+                        <h2>Ringkasan</h2>
+                        <div class="grid grid-cols-2 gap-3 text-sm">
+                            <span class="ik-muted">Peserta</span><strong class="tabular-nums">{{ $analysis['participants'] }}</strong>
+                            <span class="ik-muted">Reliabilitas (KR-20)</span>
+                            <strong class="tabular-nums">
+                                {{ $this::dec($reliability) }}
+                                @if ($reliability !== null)
+                                    <span @class(['ik-pill', 'ik-pill-ok' => $reliability >= 0.70, 'ik-pill-info' => $reliability >= 0.50 && $reliability < 0.70, 'ik-pill-bad' => $reliability < 0.50])>{{ $reliability >= 0.70 ? 'Baik' : ($reliability >= 0.50 ? 'Cukup' : 'Rendah') }}</span>
+                                @endif
+                            </strong>
+                            <span class="ik-muted">Mudah · sedang · sukar</span>
+                            <strong class="tabular-nums">{{ $items->where('difficulty', 'Mudah')->count() }} · {{ $items->where('difficulty', 'Sedang')->count() }} · {{ $items->where('difficulty', 'Sukar')->count() }}</strong>
+                            <span class="ik-muted">Perlu diperiksa</span>
+                            <strong class="tabular-nums">{{ $items->where('advice.level', 'bad')->count() }} soal</strong>
+                        </div>
+                        @if ($analysis['participants'] < \App\Services\ItemAnalysis::MIN_RELIABLE_PARTICIPANTS)
+                            <div class="ik-notice ik-inset text-[13px]">Peserta kurang dari {{ \App\Services\ItemAnalysis::MIN_RELIABLE_PARTICIPANTS }}, jadi angka di sini belum stabil. Pakai sebagai petunjuk, bukan keputusan.</div>
+                        @endif
+                    </div>
+                    <div class="ik-card ik-stack text-[13px]">
+                        <h2>Cara membaca</h2>
+                        <p><strong>Kesulitan</strong> = persentase siswa yang menjawab benar. Di bawah 30% sukar, 30–70% sedang, di atas 70% mudah.</p>
+                        <p><strong>Daya beda</strong> = selisih persentase benar antara {{ $analysis['group_size'] }} siswa berskor tertinggi dan {{ $analysis['group_size'] }} siswa berskor terendah (27%). 0,40 ke atas sangat baik, 0,30 baik, 0,20 cukup, di bawahnya perlu direvisi. Nilai negatif biasanya berarti kunci salah.</p>
+                        <p><strong>Reliabilitas</strong> = seberapa konsisten soal-soal ini mengukur hal yang sama. 0,70 ke atas baik.</p>
+                    </div>
+            </section>
+
+            <section>
+                <div class="ik-card">
+                    <h2>Analisis butir soal</h2>
+                    <div class="overflow-x-auto">
+                        <table class="ik-table">
+                            <thead><tr><th>No.</th><th>Soal</th><th>Kesulitan</th><th>Daya beda</th><th class="whitespace-nowrap">Sebaran jawaban</th><th>Saran</th></tr></thead>
+                            <tbody>
+                                @foreach ($items as $item)
+                                    @php($advice = $item['advice'])
+                                    <tr wire:key="ia-{{ $item['question']->id }}">
+                                        <td>{{ $item['number'] }}</td>
+                                        <td class="min-w-[220px] max-w-[320px]" dir="ltr">{{ \App\Support\QuestionHtml::snippet($item['question']->body, 80) }}</td>
+                                        <td class="whitespace-nowrap">
+                                            <span class="tabular-nums">{{ $this::pct($item['p']) }}</span>
+                                            <span class="ik-pill ik-pill-info">{{ $item['difficulty'] }}</span>
+                                        </td>
+                                        <td class="whitespace-nowrap">
+                                            <span class="tabular-nums">{{ $this::dec($item['d']) }}</span>
+                                            @if ($item['discrimination'])
+                                                <span @class(['ik-pill', 'ik-pill-ok' => $item['d'] >= 0.30, 'ik-pill-info' => $item['d'] >= 0.20 && $item['d'] < 0.30, 'ik-pill-bad' => $item['d'] < 0.20])>{{ $item['discrimination'] }}</span>
+                                            @endif
+                                        </td>
+                                        <td>
+                                            <div class="flex flex-wrap gap-1.5">
+                                                @foreach ($item['options'] as $o)
+                                                    <span @class(['ik-pill tabular-nums', 'ik-pill-ok' => $o['is_key'], 'ik-pill-info' => ! $o['is_key'], 'opacity-60' => $o['functioning'] === false])
+                                                          title="{{ $o['body'] }}{{ $o['is_key'] ? ' (kunci)' : '' }}{{ $o['functioning'] === false ? ' — pengecoh jarang dipilih' : '' }}">{{ $o['label'] }} · {{ $o['count'] }}</span>
+                                                @endforeach
+                                                @if ($item['blank'] > 0)
+                                                    <span class="ik-pill ik-pill-info tabular-nums" title="Tidak dijawab">Kosong · {{ $item['blank'] }}</span>
+                                                @endif
+                                            </div>
+                                        </td>
+                                        <td class="min-w-[180px]">
+                                            @if ($advice)
+                                                <span @class(['text-[13px]', 'ik-error-text font-semibold' => $advice['level'] === 'bad', 'ik-muted' => $advice['level'] === 'ok'])>{{ $advice['text'] }}</span>
+                                                @if ($advice['check_key'] && $canEdit && $finished)
+                                                    <div class="pt-2"><button type="button" class="ik-btn whitespace-nowrap" wire:click="openKey({{ $item['question']->id }})">Ubah kunci</button></div>
+                                                @endif
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="text-xs ik-muted">Hijau = kunci. Pil pudar = pengecoh yang dipilih kurang dari 5% peserta. Tidak dijawab dihitung salah.</div>
+                </div>
+
+            </section>
+        @endif
     @else
         <section class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px] items-start">
             <div class="ik-card">

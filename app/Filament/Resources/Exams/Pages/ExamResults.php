@@ -12,6 +12,7 @@ use App\Models\Exam;
 use App\Models\ExamSession;
 use App\Models\Question;
 use App\Services\ExamResultsQuery;
+use App\Services\ItemAnalysis;
 use App\Services\ResultsService;
 use App\Support\Audit;
 use Filament\Actions\Action;
@@ -27,7 +28,7 @@ use Livewire\Attributes\Url;
 use Maatwebsite\Excel\Facades\Excel;
 
 /**
- * G-10 Hasil: Rekap · Jawaban per siswa · Perbaiki kunci, plus "Perbaiki nilai" dan "Ekspor & rilis".
+ * G-10 Hasil: Rekap · Jawaban per siswa · Perbaiki kunci · Analisis butir (Fase 4), plus "Perbaiki nilai" dan "Ekspor & rilis".
  * Melihat = policy `view`; mengubah nilai/kunci, rilis, arsip, buka ulang = policy `update`.
  */
 class ExamResults extends Page
@@ -65,7 +66,7 @@ class ExamResults extends Page
     public function mount(int|string $record): void
     {
         $this->record = $this->resolveRecord($record);
-        if (! in_array($this->tab, ['rekap', 'jawaban', 'kunci'], true)) {
+        if (! in_array($this->tab, ['rekap', 'jawaban', 'kunci', 'analisis'], true)) {
             $this->tab = 'rekap';
         }
         if ($this->keyQuestionId !== null) {
@@ -183,6 +184,13 @@ class ExamResults extends Page
         $this->keyNote = '';
     }
 
+    /** Dari tab Analisis butir: langsung ke Perbaiki kunci untuk soal itu. */
+    public function openKey(int $questionId): void
+    {
+        $this->tab = 'kunci';
+        $this->pickKeyQuestion($questionId);
+    }
+
     public function chooseKeyOption(int $optionId): void
     {
         $this->keyOptionId = $optionId;
@@ -209,7 +217,7 @@ class ExamResults extends Page
 
     public function exportAction(): Action
     {
-        return Action::make('export')->label('Unduh Excel (rekap + jawaban)')->color('gray')
+        return Action::make('export')->label('Unduh Excel (rekap, jawaban, analisis)')->color('gray')
             ->action(function () {
                 $exam = $this->exam();
                 Audit::log('exam.results_exported', $exam, ['format' => 'xlsx']);
@@ -299,7 +307,23 @@ class ExamResults extends Page
             $data['keyQuestion'] = $this->keyQuestionId ? $questions->firstWhere('id', $this->keyQuestionId) : null;
         }
 
+        if ($this->tab === 'analisis') {
+            $data['analysis'] = app(ItemAnalysis::class)->analyze($exam);
+        }
+
         return $data;
+    }
+
+    /** 0,65 → "65%" (analisis butir). */
+    public static function pct(?float $v): string
+    {
+        return $v === null ? '—' : round($v * 100).'%';
+    }
+
+    /** 0,4 → "0,40" (analisis butir). */
+    public static function dec(?float $v): string
+    {
+        return $v === null ? '—' : number_format($v, 2, ',', '');
     }
 
     public static function fmt(?float $n): string

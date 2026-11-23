@@ -91,6 +91,18 @@ Penyedia model: **DeepSeek** (`deepseek-flash`, saat ini DeepSeek-V4.1-Flash), d
 Format keluaran ditambah `type` (`mcq`/`true_false`) dan `arabic` (masuk ke kolom "Teks Arab", #18), dibungkus objek `{"questions": [...]}` karena JSON mode mewajibkan objek. Soal esai dan blok info tidak diimpor. Catatan AI per soal disimpan di `questions.ai_notes` (tidak pernah dikirim ke siswa).
 Prototype tidak punya frame untuk impor, jadi tampilannya memakai komponen design system yang ada di G-05: tombol "Impor dari PDF" di bawah daftar soal, kartu status impor di atas editor (polling 5 detik selama diproses), pil "Draf AI", dan kotak "Draf dari impor AI" dengan tombol **Setujui soal**. Persetujuan per soal (tanpa "setujui semua") supaya setiap soal benar-benar diperiksa. Saat menyimpan, editor tidak menghapus soal hasil impor yang selesai setelah halaman dibuka.
 
+### #20 — Fase 4: analisis butir soal dulu, soal esai ditunda
+**Status:** Diterima (2026-11-23)
+Pengguna belum membutuhkan soal esai, jadi Fase 4 dimulai dengan analisis butir soal. Esai dan koreksi manualnya ditunda (skema `grading_status` tetap ada).
+Analisis dihitung dari sesi yang sudah mengumpulkan (`submitted`/`expired`); soal tidak dijawab dihitung salah; memakai `answers.is_correct` (ikut berubah setelah "Perbaiki kunci"). Ukuran yang dipakai (lazim di sekolah di Indonesia):
+- Tingkat kesulitan p = proporsi benar: < 0,30 sukar, 0,30–0,70 sedang, > 0,70 mudah.
+- Daya beda D = p kelompok atas − p kelompok bawah, masing-masing 27% skor tertinggi/terendah (seri diurutkan id sesi): ≥ 0,40 sangat baik, 0,30 baik, 0,20 cukup, < 0,20 jelek, negatif = periksa kunci.
+- Pengecoh berfungsi kalau dipilih ≥ 5% peserta.
+- Reliabilitas KR-20 dari skor benar/salah tanpa bobot (≥ 0,70 baik, 0,50 cukup).
+- Saran per soal; tombol "Ubah kunci" hanya muncul kalau penyebabnya kemungkinan kunci (D negatif, atau hampir semua salah).
+Dengan ±40 mahasiswa, kelompok atas/bawah hanya ±11 orang; di bawah 20 peserta halaman menandai hasilnya belum stabil.
+Prototype tidak punya frame analisis, jadi tampilannya memakai komponen G-10: tab keempat "Analisis butir" (ringkasan + cara membaca, lalu tabel per soal) dan lembar "Analisis butir" di ekspor Excel.
+
 ---
 
 ## Pertanyaan terbuka
@@ -103,6 +115,6 @@ Prototype tidak punya frame untuk impor, jadi tampilannya memakai komponen desig
 - [ ] Masa simpan data (jawaban, log) — keputusan lembaga.
 - [ ] Kontak pelaporan celah keamanan (`docs/SECURITY.md` §18).
 - [ ] Perangkat mahasiswa: HP, laptop, atau campuran?
-- [ ] Ada soal esai di ujian-ujian awal?
+- [x] Ada soal esai di ujian-ujian awal? Belum dibutuhkan; esai ditunda (#20).
 - [ ] "Peserta uji coba" di G-10: siapa yang dihitung sebagai peserta uji coba (mis. akun pengajar)?
 - [ ] Setelan "Tampilan" di G-06: perlu mode selain satu soal per layar?
