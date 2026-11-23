@@ -19,10 +19,26 @@ if [ -z "${DRY_RUN:-}" ]; then
 fi
 DEPLOY_SSH="${DEPLOY_SSH:-}"
 DEPLOY_PATH="${DEPLOY_PATH:-}"
+
+# PENGAMAN: rsync --delete menghapus apa pun di DEPLOY_PATH yang tidak ada di rilis. Akun SSH
+# Hostinger juga memegang file SIMTAD, jadi tujuan wajib folder khusus bernama "ikhtibar"
+# (DECISIONS #21), bukan folder home, public_html, atau domains/.
+if [ -z "${DRY_RUN:-}" ]; then
+    case "$DEPLOY_PATH" in
+        */ikhtibar) ;;
+        *) echo "DEPLOY_PATH harus folder khusus bernama 'ikhtibar' (mis. /home/u…/ikhtibar), sekarang: '$DEPLOY_PATH'"; exit 1 ;;
+    esac
+    case "$DEPLOY_PATH" in
+        *public_html*|*/domains/*) echo "DEPLOY_PATH tidak boleh di dalam public_html atau domains/: '$DEPLOY_PATH'"; exit 1 ;;
+    esac
+fi
 DEPLOY_PORT="${DEPLOY_PORT:-65002}"
 DEPLOY_PHP="${DEPLOY_PHP:-php}"
 DEPLOY_COMPOSER="${DEPLOY_COMPOSER:-composer}"
-SSH=(ssh -p "$DEPLOY_PORT" "$DEPLOY_SSH")
+SSH_OPTS=(-p "$DEPLOY_PORT")
+[ -n "${DEPLOY_SSH_KEY:-}" ] && SSH_OPTS+=(-i "$DEPLOY_SSH_KEY" -o IdentitiesOnly=yes)
+SSH=(ssh "${SSH_OPTS[@]}" "$DEPLOY_SSH")
+RSYNC_SSH="ssh ${SSH_OPTS[*]}"
 remote() { "${SSH[@]}" "cd $(printf '%q' "$DEPLOY_PATH") && $*"; }
 
 step() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
@@ -77,7 +93,7 @@ fi
 step "Mengirim file ke $DEPLOY_SSH:$DEPLOY_PATH"
 remote "true" 2>/dev/null || "${SSH[@]}" "mkdir -p $(printf '%q' "$DEPLOY_PATH")"
 rsync -az --delete \
-    -e "ssh -p $DEPLOY_PORT" \
+    -e "$RSYNC_SSH" \
     --exclude='/.env' \
     --exclude='/storage/' \
     --exclude='/vendor/' \
@@ -96,7 +112,8 @@ if [ "$FIRST_DEPLOY" = "1" ] && ! remote "test -f .env"; then
     exit 1
 fi
 remote "test ! -f vendor/autoload.php || $DEPLOY_PHP artisan down --retry=30"
-remote "$DEPLOY_COMPOSER install --no-dev --optimize-autoloader --no-interaction --no-progress"
+# Composer dijalankan dengan PHP 8.4 secara eksplisit: `php` bawaan akun bisa versi lain (7.4 untuk SIMTAD).
+remote "$DEPLOY_PHP \$(command -v $DEPLOY_COMPOSER) install --no-dev --optimize-autoloader --no-interaction --no-progress"
 # Deploy pertama: APP_KEY dibuat sekali di server (jangan pernah dibuat ulang: session dan data terenkripsi hilang).
 remote "grep -q '^APP_KEY=base64:' .env || $DEPLOY_PHP artisan key:generate --force"
 remote "$DEPLOY_PHP artisan migrate --force"

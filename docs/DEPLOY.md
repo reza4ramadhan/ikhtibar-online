@@ -28,11 +28,14 @@ hPanel → **Databases → MySQL Databases**: buat database dan **user baru khus
 1. hPanel → **Advanced → SSH Access**: aktifkan, catat host, port (biasanya `65002`), dan username **(cek)**. Tambahkan public key SSH laptop Anda supaya tidak perlu mengetik password.
 2. Masuk lewat SSH, lalu cek versi PHP dan composer:
    ```bash
-   php -v          # harus 8.4.x; kalau tidak, cari path PHP 8.4 (mis. /opt/alt/php84/usr/bin/php) (cek)
+   php -v                        # `php` bawaan akun mengikuti situs utama (SIMTAD: 7.4)
+   ls /opt/alt/php8*/usr/bin/php # cari PHP 8.4 CLI; path ini dipakai di DEPLOY_PHP dan cron (cek)
    composer -V     # Composer 2 tersedia di Hostinger (cek)
    mkdir -p ~/ikhtibar
    ```
-3. Di laptop, dari folder proyek: salin `scripts/deploy.env.example` → `scripts/deploy.env`, isi host, port, path (`/home/u…/ikhtibar`), dan perintah PHP. File ini tidak masuk Git.
+3. Di laptop, dari folder proyek: salin `scripts/deploy.env.example` → `scripts/deploy.env`, isi host, port, path (`/home/u…/ikhtibar`), kunci SSH, dan **path lengkap PHP 8.4**. File ini tidak masuk Git.
+   - Skrip menolak `DEPLOY_PATH` yang bukan folder bernama `ikhtibar`, atau yang berada di dalam `public_html`/`domains/`. Alasannya: rsync `--delete` menghapus isi folder tujuan, dan akun SSH yang sama juga memegang file SIMTAD.
+   - Composer dijalankan dengan `DEPLOY_PHP`, bukan `php` bawaan akun.
 4. Jalankan `scripts/deploy.sh` sekali. Karena `.env` belum ada di server, skrip berhenti setelah mengirim file. Ini wajar.
 5. Di server, buat `.env` dari template:
    ```bash
