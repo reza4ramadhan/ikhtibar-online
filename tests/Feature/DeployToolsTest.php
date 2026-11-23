@@ -18,8 +18,15 @@ describe('ikhtibar:check', function () {
             ->assertFailed();
     });
 
+    it('membaca tanda cron yang ditulis scheduler (cache database, seperti di produksi)', function () {
+        config(['cache.default' => 'database']);
+        $this->artisan('schedule:test', ['--name' => 'heartbeat'])->assertSuccessful();
+
+        $this->artisan('ikhtibar:check')->expectsOutputToContain('Cron scheduler berjalan')->doesntExpectOutputToContain('belum pernah: pasang cron');
+    });
+
     it('membaca tanda cron dari scheduler', function () {
-        Cache::put(ProductionCheck::HEARTBEAT_KEY, now()->subSeconds(30), 60);
+        Cache::put(ProductionCheck::HEARTBEAT_KEY, now()->subSeconds(30)->getTimestamp(), 60);
 
         $this->artisan('ikhtibar:check')->doesntExpectOutputToContain('belum pernah: pasang cron');
     });

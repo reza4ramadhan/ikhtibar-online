@@ -74,7 +74,7 @@ class ProductionCheck extends Command
         $this->warnUnless(filled(config('services.deepseek.key')), 'DEEPSEEK_API_KEY terisi', 'tanpa ini tombol "Impor dari PDF" nonaktif');
         $this->warnUnless(filled(config('backup.password')), 'BACKUP_PASSWORD terisi', 'dibutuhkan ikhtibar:backup');
         foreach (['Laravel\\Telescope\\TelescopeServiceProvider', 'Barryvdh\\Debugbar\\ServiceProvider'] as $debugTool) {
-            $this->expect(! class_exists($debugTool), 'Tanpa alat debug', class_basename($debugTool).' terpasang');
+            $this->expect(! class_exists($debugTool), 'Tanpa '.explode('\\', $debugTool)[1], 'terpasang: hapus dari composer.json');
         }
     }
 
@@ -121,7 +121,7 @@ class ProductionCheck extends Command
     private function checkScheduler(): void
     {
         $beat = Cache::get(self::HEARTBEAT_KEY);
-        $age = $beat ? now()->diffInSeconds($beat, absolute: true) : null;
+        $age = is_int($beat) ? now()->getTimestamp() - $beat : null;
         $this->expect($age !== null && $age < 180, 'Cron scheduler berjalan',
             $age === null ? 'belum pernah: pasang cron "* * * * * php artisan schedule:run" di hPanel' : 'terakhir '.(int) $age.' detik lalu');
 

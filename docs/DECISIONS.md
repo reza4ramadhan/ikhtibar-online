@@ -103,6 +103,13 @@ Analisis dihitung dari sesi yang sudah mengumpulkan (`submitted`/`expired`); soa
 Dengan ±40 mahasiswa, kelompok atas/bawah hanya ±11 orang; di bawah 20 peserta halaman menandai hasilnya belum stabil.
 Prototype tidak punya frame analisis, jadi tampilannya memakai komponen G-10: tab keempat "Analisis butir" (ringkasan + cara membaca, lalu tabel per soal) dan lembar "Analisis butir" di ekspor Excel.
 
+### #21 — Deploy: rsync lewat SSH, composer di server, aplikasi di luar public_html
+**Status:** Diterima (2026-11-23)
+Aplikasi di `~/ikhtibar`, dan folder subdomain diganti symlink ke `~/ikhtibar/public`, supaya `.env` dan kode tidak pernah berada di folder publik. `scripts/deploy.sh` mengirim isi commit (git archive, tanpa test) dan `public/build` hasil build lokal lewat rsync, lalu menjalankan `composer install --no-dev` (memakai PHP server, jadi ekstensi ikut teruji), migrasi, dan cache di server. Deploy ditolak kalau ada ujian di lobi atau sedang berjalan.
+Tidak memakai git clone di server karena repo belum punya remote, dan supaya kredensial Git tidak perlu disimpan di hosting bersama.
+Server butuh **PHP 8.4.1+** (bukan 8.3 seperti tertulis sebelumnya). Backup terenkripsi disimpan di server (8 terbaru) dan **disalin manual** ke penyimpanan lembaga setelah setiap ujian; tujuan otomatis di luar server (Drive/S3) bisa ditambahkan kalau lembaga sudah memilih tempatnya.
+Pemeriksaan konfigurasi dikumpulkan di `php artisan ikhtibar:check`, dan admin pertama dibuat dengan `php artisan ikhtibar:make-admin`. Seluruh langkah server sudah digladikan secara lokal (paket rilis tanpa dependency dev, `.env` produksi, MySQL): gladi ini menemukan dan memperbaiki satu bug (tanda cron disimpan sebagai objek, padahal cache produksi menolak objek).
+
 ---
 
 ## Pertanyaan terbuka

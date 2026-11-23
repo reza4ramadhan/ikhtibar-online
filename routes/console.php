@@ -13,8 +13,9 @@ Schedule::command('exams:expire-overdue')->everyMinute()->withoutOverlapping();
 
 Schedule::command('imports:prune')->daily();
 
-// Tanda cron berjalan, dibaca oleh `php artisan ikhtibar:check`.
-Schedule::call(fn () => Cache::put(ProductionCheck::HEARTBEAT_KEY, now(), now()->addDay()))
+// Tanda cron berjalan, dibaca oleh `php artisan ikhtibar:check`. Angka, bukan objek: cache tidak
+// meng-unserialize objek (config cache.serializable_classes).
+Schedule::call(fn () => Cache::put(ProductionCheck::HEARTBEAT_KEY, now()->getTimestamp(), now()->addDay()))
     ->name('heartbeat')->everyMinute();
 
 // SECURITY §14: backup terenkripsi mingguan (Minggu 02.00 WITA). Manual: sebelum dan sesudah ujian.

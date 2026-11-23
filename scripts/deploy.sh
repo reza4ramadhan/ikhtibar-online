@@ -95,7 +95,7 @@ if [ "$FIRST_DEPLOY" = "1" ] && ! remote "test -f .env"; then
     echo "lalu jalankan skrip ini lagi."
     exit 1
 fi
-remote "$DEPLOY_PHP artisan down --retry=30 2>/dev/null || true"
+remote "test ! -f vendor/autoload.php || $DEPLOY_PHP artisan down --retry=30"
 remote "$DEPLOY_COMPOSER install --no-dev --optimize-autoloader --no-interaction --no-progress"
 # Deploy pertama: APP_KEY dibuat sekali di server (jangan pernah dibuat ulang: session dan data terenkripsi hilang).
 remote "grep -q '^APP_KEY=base64:' .env || $DEPLOY_PHP artisan key:generate --force"

@@ -8,6 +8,8 @@ Semua dokumentasi proyek ada di folder `docs/`. File ini memuat dokumen-dokumen 
 
 Skema database: baca `docs/SCHEMA.md` sebelum membuat atau mengubah migrasi, model, atau relasi.
 
+Deploy ke Hostinger: baca `docs/DEPLOY.md` sebelum mengubah skrip deploy, scheduler, atau konfigurasi produksi.
+
 ## Aturan dokumentasi
 
 - Kalau keputusan desain berubah, perbarui `docs/DECISIONS.md` dan dokumen yang terdampak **dalam commit yang sama** dengan perubahan kodenya.

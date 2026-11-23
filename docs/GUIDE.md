@@ -27,7 +27,7 @@ Desain layar dan design system (acuan tampilan; kode layar G-xx/S-xx di dokumen 
 
 | Lapisan | Pilihan |
 |---|---|
-| Backend | Laravel 13, PHP 8.3+ (cek syarat versi saat install) |
+| Backend | Laravel 13, **PHP 8.4.1+** (Symfony 8 dan spatie/activitylog; `composer.json` `^8.4`) |
 | Panel admin & pengajar | Filament (versi stabil terbaru yang kompatibel dengan Laravel 13) |
 | Halaman ujian mahasiswa | Blade + Alpine.js, **bukan** Livewire/Filament |
 | Database | MySQL, charset `utf8mb4` / `utf8mb4_unicode_ci` |
@@ -49,6 +49,7 @@ Target deploy: **Hostinger shared hosting paket Business** (akun yang sama denga
   - di `routes/console.php`: `Schedule::command('queue:work --stop-when-empty --max-time=50')->everyMinute()->withoutOverlapping();`
 - Tidak ada Redis. Pakai driver `database` untuk cache, session, dan queue.
 - Aset front-end (Vite) di-build di lokal/CI, lalu `public/build` ikut di-deploy. Jangan berasumsi ada `npm` di server.
+- Cara pasang dan memperbarui: `docs/DEPLOY.md` (`scripts/deploy.sh`, `php artisan ikhtibar:check`).
 - Document root diarahkan ke folder `public/`.
 
 ## 4. Desain real-time: polling, bukan push
