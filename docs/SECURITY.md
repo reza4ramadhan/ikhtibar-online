@@ -161,8 +161,12 @@ Sebagian besar butir di bawah diperiksa otomatis oleh `php artisan ikhtibar:chec
 
 ## 11. Dependency
 
-- `composer audit` dan `npm audit --omit=dev` dijalankan di CI. Gagalkan build untuk kerentanan **high/critical**.
-- Aktifkan Dependabot (atau sejenisnya) di repo GitHub.
+- `composer audit` dan `npm audit` dijalankan di CI. Gagalkan build untuk kerentanan **high/critical**.
+  - Terpasang: `.github/workflows/ci.yml` (job "Audit dependency"), di setiap push/PR dan mingguan.
+  - Composer: paket produksi (`--no-dev`) menggagalkan build; seluruh paket dilaporkan saja.
+  - npm diaudit **seluruhnya**, bukan `--omit=dev`: semua paket npm tercatat sebagai devDependencies, padahal Alpine (CSP) ikut dibundel ke halaman ujian siswa.
+- Aktifkan Dependabot (atau sejenisnya) di repo GitHub. Terpasang: `.github/dependabot.yml` (composer, npm, GitHub Actions; bulanan, dikelompokkan), plus Dependabot alerts dan security updates di pengaturan repo.
+- CI juga menjalankan seluruh test di SQLite dan MySQL 8.4 dengan PHP 8.4, serta `pint --test`.
 - Laravel, Filament, dan paket keamanan diperbarui minimal sebulan sekali di luar periode ujian.
 - Jangan memasang paket yang tidak terawat (lebih dari 12 bulan tanpa rilis) untuk fungsi keamanan.
 
