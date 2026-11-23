@@ -1,0 +1,129 @@
+# CI Ikhtibar Online: test (SQLite + MySQL), gaya kode, build aset, dan audit dependency
+# (SECURITY §11: gagalkan build untuk kerentanan high/critical).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Audit mingguan (Senin 07.00 WITA) supaya kerentanan baru ketahuan walau tidak ada commit.
+    - cron: '0 23 * * 0'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PHP_VERSION: '8.4'
+  NODE_VERSION: '24'
+
+jobs:
+  test:
+    name: Test (${{ matrix.db }})
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [sqlite, mysql]
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: ikhtibar_test
+          MYSQL_USER: ikhtibar
+          MYSQL_PASSWORD: ikhtibar-ci
+          MYSQL_ROOT_PASSWORD: root-ci
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          # Sama dengan yang diperiksa `ikhtibar:check` di server.
+          extensions: ctype, curl, dom, fileinfo, gd, iconv, intl, mbstring, openssl, pdo_mysql, pdo_sqlite, xml, zip
+          coverage: none
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Cache Composer
+        uses: actions/cache@v6
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ hashFiles('composer.lock') }}
+
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - run: npm ci --no-audit --no-fund
+      # View memakai @vite, jadi manifest harus ada sebelum test.
+      - run: npm run build
+
+      - name: Siapkan .env
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Test
+        env:
+          # phpunit.xml memakai SQLite in-memory; variabel di bawah menggantinya untuk MySQL.
+          DB_CONNECTION: ${{ matrix.db == 'mysql' && 'mysql' || 'sqlite' }}
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: ${{ matrix.db == 'mysql' && 'ikhtibar_test' || ':memory:' }}
+          DB_USERNAME: ikhtibar
+          DB_PASSWORD: ikhtibar-ci
+        run: php artisan test --compact
+
+  style:
+    name: Gaya kode (Pint)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: intl, zip, gd
+          coverage: none
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - run: vendor/bin/pint --test
+
+  audit:
+    name: Audit dependency
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: intl, zip, gd
+          coverage: none
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Composer (paket produksi, gagal untuk high/critical)
+        run: composer audit --locked --no-dev --abandoned=report --ignore-severity=low --ignore-severity=medium
+
+      - name: Composer (semua paket, laporan saja)
+        continue-on-error: true
+        run: composer audit --locked --abandoned=report
+
+      # Semua paket npm adalah devDependencies, tetapi Alpine (CSP) ikut dibundel ke halaman
+      # ujian siswa, jadi seluruh pohon npm diaudit (bukan --omit=dev yang akan kosong).
+      - name: npm (gagal untuk high/critical)
+        run: npm audit --audit-level=high

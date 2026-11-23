@@ -44,6 +44,72 @@ PDF dikirim langsung ke model (bukan diekstrak teksnya dulu) karena teks Arab se
 **Status:** Diterima
 Deploy ke subdomain di akun yang sama dengan simtad.or.id. Database dan user database terpisah. **Paket berakhir 2026-12-05 — perpanjang sebelum itu.**
 
+### #10 — Siswa masuk dengan kode ujian + pilih nama, tanpa akun
+**Status:** Diterima (2026-11-21)
+Mengikuti desain (S-01, S-02). Siswa tidak punya akun atau password: memasukkan kode ujian 6 karakter, lalu memilih namanya dari daftar kelas. Identitas sesi diikat ke `device_token` (perangkat). Siswa disimpan di tabel `students` terpisah dari `users`; `users` hanya untuk admin dan pengajar, yang login dengan email.
+Alasan: ujian selalu tatap muka dan diawasi, dan mengelola password ±40 siswa per angkatan lebih merepotkan daripada risikonya.
+Risiko yang diterima: siswa bisa memilih nama temannya. Kontrolnya: nama yang sudah dipakai tidak bisa dipilih lagi, pengawas melihat daftar siswa di lobi beserta jam masuknya, dan pindah perangkat butuh izin pengawas (Fase 2). Pengawas bisa me-reset sesi.
+
+### #11 — Lobi dan mulai serentak
+**Status:** Diterima (2026-11-21)
+Mengikuti desain (G-08 Lobi, S-03). Status ujian `ready` membuka lobi; siswa yang masuk menunggu (`waiting`). Pengawas menekan "Mulai ujian", lalu waktu berjalan serentak: `deadline_at = min(exams.ends_at, exams.started_at + duration + extra_minutes)`. Siswa yang terlambat mendapat sisa waktu. Menggantikan rumus per siswa di `docs/GUIDE.md` §5 versi awal.
+
+### #12 — Soal milik ujian, bukan bank soal per mata pelajaran
+**Status:** Diterima (2026-11-21)
+Mengikuti desain (G-05). Soal ditulis di dalam editor ujian (`questions.exam_id`) dengan tipe `mcq`, `true_false`, dan `info` (blok petunjuk). Bobot ada di `questions.points`; pivot `exam_questions` dihapus. Pengajar juga mengelola kelas dan daftar siswa (G-03).
+Konsekuensi: soal tidak dipakai ulang antar-ujian; fitur "Duplikat" ujian menyalin soalnya. Larangan mengedit soal setelah ujian `open` tetap berlaku.
+
+### #13 — "PDF jawaban per siswa" lewat cetak browser
+**Status:** Diterima (2026-11-21)
+G-10 meminta PDF jawaban per siswa. Daripada menambah pustaka PDF di server (berat untuk shared hosting dan butuh font Arab terpasang), aplikasi menyediakan halaman siap cetak (satu siswa per halaman) dan guru memilih "Simpan sebagai PDF" di browser. Teks Arab tampil dengan font yang sama seperti di halaman ujian.
+
+### #14 — Langkah "1. Info" persis prototype G-04
+**Status:** Diterima (2026-11-21)
+Field: Mata pelajaran, Periode ujian (teks bebas, mis. "UTS", "Ujian Level 1" → `exams.exam_label`), Pengampu (`exams.created_by`; hanya admin yang bisa mengganti), Kelas peserta, Durasi. Judul dibentuk otomatis "Mapel — Periode ujian". Periode akademik (`period_id`, untuk rekap per periode) diisi otomatis dengan periode aktif. "Pengawas lain" pindah ke langkah 3. Batas akhir mutlak (`ends_at`) tetap ada di skema tetapi tidak ditampilkan.
+
+### #15 — Bobot soal ditampilkan ke siswa
+**Status:** Diterima (2026-11-21)
+Mengikuti prototype S-04 ("Pilihan ganda · bobot 2"). Bobot bukan rahasia dan membantu siswa membagi waktu. Mengubah GUIDE §5 aturan 6 dan SECURITY §4: respons soal ke siswa kini berisi `id`, `type`, `body`, `points`, dan opsi (`id`, `body`). Kunci jawaban dan pembahasan tetap tidak pernah dikirim.
+
+### #16 — Isi soal berformat (G-05: B · I · Gambar · Arab RTL)
+**Status:** Diterima (2026-11-21) — editor dan toolbar **diganti oleh #18**; sanitasi dan aturan gambar tetap berlaku
+`questions.body` adalah HTML yang disanitasi dengan allowlist (`App\Support\QuestionHtml`, memakai `symfony/html-sanitizer`) saat disimpan dan lagi saat ditampilkan. Diizinkan: `p[dir]`, `br`, `b/strong`, `i/em`, `img[src,alt]` dengan `src` hanya dari `/media/soal/{exam}/{nama acak}`. Setiap paragraf diberi `dir` eksplisit. Tempel dari Word dimasukkan sebagai teks biasa (Arab & harakat tetap). Gambar: PNG/JPG/WebP ≤ 2 MB, disimpan di disk privat, hanya diberikan kepada guru ber-MFA yang berhak atau perangkat siswa dengan sesi aktif. Halaman siswa memasang isi lewat kode (build CSP Alpine melarang `x-html`).
+
+### #17 — Pindah perangkat lewat izin pengawas
+**Status:** Diterima (2026-11-21)
+Mengikuti prototype S-02/G-08. Nama yang sedang dipakai tetap bisa dipilih (ditandai "sedang dipakai"). Memilihnya membuat `device_requests` (status `pending`) dan perangkat baru menunggu di "Menunggu izin pengawas". Kalau sesi sedang berjalan, sesi langsung dikunci dengan alasan `second_device` (GUIDE §5 aturan 5). Di G-08 pengawas memilih **Izinkan** (hash token sesi diganti dengan token perangkat baru; perangkat lama mendapat 403 dan layar "Sesi dipindahkan") atau **Tolak** (permintaan ditolak; kunci `second_device` dari permintaan itu dilepas karena pengawas sudah memeriksa). Semua keputusan tercatat di audit log.
+
+### #18 — Editor soal G-05: kolom "Teks Arab" terpisah, toolbar B · I · U
+**Status:** Diterima (2026-11-23)
+Mengikuti prototype G-05 terbaru. Editor soal punya dua kolom: "Teks Arab (opsional, kanan-ke-kiri)" (teks polos, Amiri, RTL) dan "Teks soal" dengan toolbar **B · I · U** (garis bawah ditambahkan atas permintaan). Tombol "Gambar" dan "Arab (RTL)" dihapus dari toolbar, begitu juga unggah gambar dari editor.
+Di DB tetap satu `questions.body` (tidak ada kolom baru): setiap baris teks Arab disimpan sebagai `<p dir="rtl">` di awal body (`QuestionHtml::joinArabic`), dan dipisah lagi saat dibuka (`splitArabic`). Paragraf RTL yang berformat atau berisi gambar tidak dipindah ke kolom Arab supaya formatnya tidak hilang. Karena itu halaman siswa, penilaian, ekspor, dan cetak tidak berubah. Allowlist sanitasi ditambah `<u>`. Gambar yang sudah ada di soal tetap tampil (rute media dan aturan aksesnya tidak berubah).
+Tambahan dari prototype: tombol ↑/↓ di kepala editor, pil "Kurang" (detailnya di tooltip), placeholder "Opsi A/B/…", tombol "Tutup" di kepala editor ujian, status ujian sebagai pil di eyebrow, dan jumlah masalah kelengkapan sebagai badge di langkah "3. Setelan & cek".
+
+### #19 — Impor soal dari PDF: DeepSeek, draf ditinjau per soal di editor G-05
+**Status:** Diterima (2026-11-23)
+Penyedia model: **DeepSeek** (`deepseek-flash`, saat ini DeepSeek-V4.1-Flash), dipilih pengguna. DeepSeek tidak menerima PDF langsung di dalam request; PDF diunggah ke Files API-nya dengan `purpose = text_recognition` (DeepSeek yang membaca PDF, termasuk teks Arab), lalu dirujuk dengan `file_id` di Chat Completions dengan JSON mode. Ini tetap memenuhi GUIDE §10 (tidak mengekstrak teks dengan library PHP). File di DeepSeek dihapus setelah dipakai dan kedaluwarsa sendiri dalam 1 jam. Biaya kecil: parsing 1,5 yuan per 1.000 halaman plus token. Saldo DeepSeek harus terisi; kalau habis, batch gagal dengan pesan "Saldo DeepSeek habis".
+Format keluaran ditambah `type` (`mcq`/`true_false`) dan `arabic` (masuk ke kolom "Teks Arab", #18), dibungkus objek `{"questions": [...]}` karena JSON mode mewajibkan objek. Soal esai dan blok info tidak diimpor. Catatan AI per soal disimpan di `questions.ai_notes` (tidak pernah dikirim ke siswa).
+Prototype tidak punya frame untuk impor, jadi tampilannya memakai komponen design system yang ada di G-05: tombol "Impor dari PDF" di bawah daftar soal, kartu status impor di atas editor (polling 5 detik selama diproses), pil "Draf AI", dan kotak "Draf dari impor AI" dengan tombol **Setujui soal**. Persetujuan per soal (tanpa "setujui semua") supaya setiap soal benar-benar diperiksa. Saat menyimpan, editor tidak menghapus soal hasil impor yang selesai setelah halaman dibuka.
+
+### #20 — Fase 4: analisis butir soal dulu, soal esai ditunda
+**Status:** Diterima (2026-11-23)
+Pengguna belum membutuhkan soal esai, jadi Fase 4 dimulai dengan analisis butir soal. Esai dan koreksi manualnya ditunda (skema `grading_status` tetap ada).
+Analisis dihitung dari sesi yang sudah mengumpulkan (`submitted`/`expired`); soal tidak dijawab dihitung salah; memakai `answers.is_correct` (ikut berubah setelah "Perbaiki kunci"). Ukuran yang dipakai (lazim di sekolah di Indonesia):
+- Tingkat kesulitan p = proporsi benar: < 0,30 sukar, 0,30–0,70 sedang, > 0,70 mudah.
+- Daya beda D = p kelompok atas − p kelompok bawah, masing-masing 27% skor tertinggi/terendah (seri diurutkan id sesi): ≥ 0,40 sangat baik, 0,30 baik, 0,20 cukup, < 0,20 jelek, negatif = periksa kunci.
+- Pengecoh berfungsi kalau dipilih ≥ 5% peserta.
+- Reliabilitas KR-20 dari skor benar/salah tanpa bobot (≥ 0,70 baik, 0,50 cukup).
+- Saran per soal; tombol "Ubah kunci" hanya muncul kalau penyebabnya kemungkinan kunci (D negatif, atau hampir semua salah).
+Dengan ±40 mahasiswa, kelompok atas/bawah hanya ±11 orang; di bawah 20 peserta halaman menandai hasilnya belum stabil.
+Prototype tidak punya frame analisis, jadi tampilannya memakai komponen G-10: tab keempat "Analisis butir" (ringkasan + cara membaca, lalu tabel per soal) dan lembar "Analisis butir" di ekspor Excel.
+
+### #21 — Deploy: rsync lewat SSH, composer di server, aplikasi di luar public_html
+**Status:** Diterima (2026-11-23)
+Aplikasi di `~/ikhtibar`, dan folder subdomain diganti symlink ke `~/ikhtibar/public`, supaya `.env` dan kode tidak pernah berada di folder publik. `scripts/deploy.sh` mengirim isi commit (git archive, tanpa test) dan `public/build` hasil build lokal lewat rsync, lalu menjalankan `composer install --no-dev` (memakai PHP server, jadi ekstensi ikut teruji), migrasi, dan cache di server. Deploy ditolak kalau ada ujian di lobi atau sedang berjalan.
+Tidak memakai git clone di server karena repo belum punya remote, dan supaya kredensial Git tidak perlu disimpan di hosting bersama.
+Server butuh **PHP 8.4.1+** (bukan 8.3 seperti tertulis sebelumnya). Backup terenkripsi disimpan di server (8 terbaru) dan **disalin manual** ke penyimpanan lembaga setelah setiap ujian; tujuan otomatis di luar server (Drive/S3) bisa ditambahkan kalau lembaga sudah memilih tempatnya.
+Pemeriksaan konfigurasi dikumpulkan di `php artisan ikhtibar:check`, dan admin pertama dibuat dengan `php artisan ikhtibar:make-admin`. Seluruh langkah server sudah digladikan secara lokal (paket rilis tanpa dependency dev, `.env` produksi, MySQL): gladi ini menemukan dan memperbaiki satu bug (tanda cron disimpan sebagai objek, padahal cache produksi menolak objek).
+
 ---
 
 ## Pertanyaan terbuka
@@ -52,8 +118,10 @@ Deploy ke subdomain di akun yang sama dengan simtad.or.id. Database dan user dat
 - [ ] Konfirmasi #7 (waktu berjalan saat terkunci).
 - [ ] Nilai boleh langsung terlihat oleh mahasiswa setelah submit? (default: tidak)
 - [ ] Subdomain tujuan deploy.
-- [ ] Penyedia LLM untuk impor PDF.
+- [x] Penyedia LLM untuk impor PDF: DeepSeek (#19).
 - [ ] Masa simpan data (jawaban, log) — keputusan lembaga.
 - [ ] Kontak pelaporan celah keamanan (`docs/SECURITY.md` §18).
 - [ ] Perangkat mahasiswa: HP, laptop, atau campuran?
-- [ ] Ada soal esai di ujian-ujian awal?
+- [x] Ada soal esai di ujian-ujian awal? Belum dibutuhkan; esai ditunda (#20).
+- [ ] "Peserta uji coba" di G-10: siapa yang dihitung sebagai peserta uji coba (mis. akun pengajar)?
+- [ ] Setelan "Tampilan" di G-06: perlu mode selain satu soal per layar?

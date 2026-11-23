@@ -1,0 +1,333 @@
+<?php
+
+namespace App\Filament\Resources\Exams\Pages;
+
+use App\Enums\ExamStatus;
+use App\Enums\ResultVisibility;
+use App\Exports\ExamResultsExport;
+use App\Filament\Resources\Exams\ExamActions;
+use App\Filament\Resources\Exams\ExamResource;
+use App\Models\Answer;
+use App\Models\Exam;
+use App\Models\ExamSession;
+use App\Models\Question;
+use App\Services\ExamResultsQuery;
+use App\Services\ItemAnalysis;
+use App\Services\ResultsService;
+use App\Support\Audit;
+use Filament\Actions\Action;
+use Filament\Forms\Components\Textarea;
+use Filament\Notifications\Notification;
+use Filament\Resources\Pages\Concerns\InteractsWithRecord;
+use Filament\Resources\Pages\Page;
+use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
+use Livewire\Attributes\Url;
+use Maatwebsite\Excel\Facades\Excel;
+
+/**
+ * G-10 Hasil: Rekap · Jawaban per siswa · Perbaiki kunci · Analisis butir (Fase 4), plus "Perbaiki nilai" dan "Ekspor & rilis".
+ * Melihat = policy `view`; mengubah nilai/kunci, rilis, arsip, buka ulang = policy `update`.
+ */
+class ExamResults extends Page
+{
+    use InteractsWithRecord;
+
+    protected static string $resource = ExamResource::class;
+
+    protected string $view = 'filament.exams.results';
+
+    #[Url]
+    public string $tab = 'rekap';
+
+    // Perbaiki nilai
+    public ?int $corrStudentId = null;
+
+    public ?int $corrQuestionId = null;
+
+    public ?string $corrPoints = null;
+
+    public string $corrNote = '';
+
+    // Jawaban per siswa
+    #[Url(as: 'siswa')]
+    public ?int $viewStudentId = null;
+
+    // Perbaiki kunci
+    #[Url(as: 'soal')]
+    public ?int $keyQuestionId = null;
+
+    public ?int $keyOptionId = null;
+
+    public string $keyNote = '';
+
+    public function mount(int|string $record): void
+    {
+        $this->record = $this->resolveRecord($record);
+        if (! in_array($this->tab, ['rekap', 'jawaban', 'kunci', 'analisis'], true)) {
+            $this->tab = 'rekap';
+        }
+        if ($this->keyQuestionId !== null) {
+            $exists = $this->exam()->questions()->whereKey($this->keyQuestionId)->exists();
+            $exists ? $this->pickKeyQuestion($this->keyQuestionId) : $this->keyQuestionId = null;
+        }
+    }
+
+    public static function canAccess(array $parameters = []): bool
+    {
+        $record = $parameters['record'] ?? null;
+
+        return $record instanceof Exam && Gate::allows('view', $record);
+    }
+
+    /** G-10 tidak menampilkan langkah editor. */
+    public function getSubNavigation(): array
+    {
+        return [];
+    }
+
+    public function exam(): Exam
+    {
+        /** @var Exam */
+        return $this->getRecord();
+    }
+
+    public function canEdit(): bool
+    {
+        return Gate::allows('update', $this->exam());
+    }
+
+    public function isFinished(): bool
+    {
+        return in_array($this->exam()->status, [ExamStatus::Closed, ExamStatus::Archived], true);
+    }
+
+    public function getTitle(): string|Htmlable
+    {
+        return $this->exam()->title.' · Hasil';
+    }
+
+    public function getSubheading(): string|Htmlable|null
+    {
+        $exam = $this->exam();
+        $recap = app(ExamResultsQuery::class)->recap($exam);
+
+        return implode(' · ', array_filter([
+            $exam->status->label(),
+            $recap->count().' siswa',
+            $recap->where('present', true)->count().' hadir',
+            $exam->results_released_at ? 'hasil dirilis '.$exam->results_released_at->setTimezone(config('app.display_timezone'))->format('d/m H.i') : null,
+        ]));
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('reopen')->label('Buka ulang ujian')->color('gray')
+                ->visible(fn () => $this->exam()->status === ExamStatus::Closed && $this->canEdit())
+                ->modalHeading('Buka ulang ujian?')
+                ->modalDescription('Siswa yang belum masuk bisa bergabung dengan sisa waktu dari waktu mulai semula. Jawaban yang sudah dikumpulkan tetap. Rilis hasil dibatalkan. Tercatat di audit log.')
+                ->schema([Textarea::make('reason')->label('Alasan (wajib)')->required()->minLength(5)->maxLength(500)])
+                ->action(function (array $data) {
+                    $this->run(fn () => app(ResultsService::class)->reopen($this->exam(), $data['reason']), 'Ujian dibuka ulang');
+                    $this->redirect(ExamResource::getUrl('monitor', ['record' => $this->exam()]));
+                }),
+        ];
+    }
+
+    // ---------- Perbaiki nilai ----------
+
+    public function pickForCorrection(int $studentId, ?int $questionId = null): void
+    {
+        $this->corrStudentId = $studentId;
+        $this->corrQuestionId = $questionId;
+        $this->corrPoints = null;
+        $this->tab = 'rekap';
+    }
+
+    public function updatedCorrQuestionId(): void
+    {
+        $this->corrPoints = null;
+    }
+
+    public function saveCorrection(): void
+    {
+        abort_unless($this->canEdit(), 403);
+        $this->validate([
+            'corrStudentId' => ['required', 'integer'],
+            'corrQuestionId' => ['required', 'integer'],
+            'corrPoints' => ['required', 'numeric', 'min:0', 'max:999'],
+            'corrNote' => ['required', 'string', 'min:5', 'max:500'],
+        ], [], [
+            'corrStudentId' => 'siswa', 'corrQuestionId' => 'soal', 'corrPoints' => 'poin baru', 'corrNote' => 'catatan',
+        ]);
+
+        $session = $this->ownSession($this->corrStudentId);
+        $question = $this->exam()->questions()->findOrFail($this->corrQuestionId);
+
+        $this->run(function () use ($session, $question) {
+            app(ResultsService::class)->correctPoints($session, $question, (float) $this->corrPoints, $this->corrNote, auth()->user());
+            $this->corrNote = '';
+            $this->corrPoints = null;
+        }, 'Nilai diperbaiki');
+    }
+
+    // ---------- Perbaiki kunci ----------
+
+    public function pickKeyQuestion(int $questionId): void
+    {
+        $question = $this->exam()->questions()->with('options')->findOrFail($questionId);
+        $this->keyQuestionId = $question->id;
+        $this->keyOptionId = $question->correctOption()?->id;
+        $this->keyNote = '';
+    }
+
+    /** Dari tab Analisis butir: langsung ke Perbaiki kunci untuk soal itu. */
+    public function openKey(int $questionId): void
+    {
+        $this->tab = 'kunci';
+        $this->pickKeyQuestion($questionId);
+    }
+
+    public function chooseKeyOption(int $optionId): void
+    {
+        $this->keyOptionId = $optionId;
+    }
+
+    public function saveKey(): void
+    {
+        abort_unless($this->canEdit(), 403);
+        $this->validate([
+            'keyQuestionId' => ['required', 'integer'],
+            'keyOptionId' => ['required', 'integer'],
+            'keyNote' => ['required', 'string', 'min:5', 'max:500'],
+        ], [], ['keyOptionId' => 'kunci baru', 'keyNote' => 'catatan']);
+
+        $question = $this->exam()->questions()->findOrFail($this->keyQuestionId);
+        $this->run(function () use ($question) {
+            $count = app(ResultsService::class)->correctKey($question, (int) $this->keyOptionId, $this->keyNote);
+            $this->keyNote = '';
+            Notification::make()->success()->title("Kunci diperbaiki, {$count} siswa dinilai ulang")->send();
+        }, null);
+    }
+
+    // ---------- Ekspor & rilis ----------
+
+    public function exportAction(): Action
+    {
+        return Action::make('export')->label('Unduh Excel (rekap, jawaban, analisis)')->color('gray')
+            ->action(function () {
+                $exam = $this->exam();
+                Audit::log('exam.results_exported', $exam, ['format' => 'xlsx']);
+
+                return Excel::download(new ExamResultsExport($exam), 'hasil-'.Str::slug($exam->title).'.xlsx');
+            });
+    }
+
+    public function printAction(): Action
+    {
+        return Action::make('print')->label('Unduh PDF jawaban per siswa')->color('gray')
+            ->tooltip('Membuka halaman siap cetak; pilih "Simpan sebagai PDF".')
+            ->url(fn () => route('filament.guru.exams.answer-sheets', $this->exam()), shouldOpenInNewTab: true);
+    }
+
+    public function releaseAction(): Action
+    {
+        return Action::make('release')->label('Rilis hasil ke siswa')->color('primary')
+            ->visible(fn () => $this->exam()->results_released_at === null && $this->canEdit())
+            ->disabled(fn () => ! $this->isFinished())
+            ->requiresConfirmation()
+            ->modalDescription(fn () => $this->exam()->result_visibility === ResultVisibility::Score
+                ? 'Siswa bisa melihat skornya di perangkat yang dipakai saat ujian. Nilai menjadi final; perubahan berikutnya wajib beralasan.'
+                : 'Setelan ujian: hasil tidak ditampilkan ke siswa. Nilai menjadi final; perubahan berikutnya wajib beralasan.')
+            ->action(fn () => $this->run(fn () => app(ResultsService::class)->release($this->exam()), 'Hasil dirilis'));
+    }
+
+    public function archiveAction(): Action
+    {
+        return ExamActions::archive()->record(fn () => $this->exam())->label('Arsipkan ujian')->icon(null);
+    }
+
+    private function ownSession(?int $studentId): ExamSession
+    {
+        return $this->exam()->sessions()->where('student_id', $studentId)->firstOrFail();
+    }
+
+    private function run(callable $callback, ?string $success): void
+    {
+        try {
+            $callback();
+            if ($success) {
+                Notification::make()->success()->title($success)->send();
+            }
+        } catch (InvalidArgumentException $e) {
+            Notification::make()->danger()->title('Tidak bisa disimpan')->body($e->getMessage())->send();
+        }
+    }
+
+    protected function getViewData(): array
+    {
+        $exam = $this->exam()->refresh();
+        $query = app(ExamResultsQuery::class);
+        $recap = $query->recap($exam);
+        $questions = $query->scoredQuestions($exam);
+
+        $data = [
+            'exam' => $exam,
+            'recap' => $recap,
+            'questions' => $questions,
+            'query' => $query,
+        ];
+
+        // Perbaiki nilai: konteks siswa + soal yang dipilih
+        $corrSession = $this->corrStudentId ? $recap->firstWhere('student.id', $this->corrStudentId)['session'] ?? null : null;
+        $corrQuestion = $this->corrQuestionId ? $questions->firstWhere('id', $this->corrQuestionId) : null;
+        $corrAnswer = $corrSession && $corrQuestion ? $query->answersFor($corrSession)->get($corrQuestion->id) : null;
+        $data += compact('corrSession', 'corrQuestion', 'corrAnswer');
+
+        if ($this->tab === 'jawaban') {
+            $this->viewStudentId ??= $recap->firstWhere('present', true)['student']->id ?? null;
+            $row = $recap->firstWhere('student.id', $this->viewStudentId);
+            $data['viewRow'] = $row;
+            $data['viewAnswers'] = $row && $row['session'] ? $query->answersFor($row['session']) : collect();
+        }
+
+        if ($this->tab === 'kunci') {
+            $finished = $recap->where('present', true)->pluck('session')->filter(fn ($s) => $s->status->isFinished());
+            $data['correctRates'] = $questions->mapWithKeys(function (Question $q) use ($finished) {
+                $total = $finished->count();
+                $right = $total ? Answer::query()
+                    ->whereIn('exam_session_id', $finished->pluck('id'))
+                    ->where('question_id', $q->id)->where('is_correct', true)->count() : 0;
+
+                return [$q->id => $total ? round($right / $total * 100) : null];
+            });
+            $data['keyQuestion'] = $this->keyQuestionId ? $questions->firstWhere('id', $this->keyQuestionId) : null;
+        }
+
+        if ($this->tab === 'analisis') {
+            $data['analysis'] = app(ItemAnalysis::class)->analyze($exam);
+        }
+
+        return $data;
+    }
+
+    /** 0,65 → "65%" (analisis butir). */
+    public static function pct(?float $v): string
+    {
+        return $v === null ? '—' : round($v * 100).'%';
+    }
+
+    /** 0,4 → "0,40" (analisis butir). */
+    public static function dec(?float $v): string
+    {
+        return $v === null ? '—' : number_format($v, 2, ',', '');
+    }
+
+    public static function fmt(?float $n): string
+    {
+        return $n === null ? '—' : rtrim(rtrim(number_format($n, 2, ',', '.'), '0'), ',');
+    }
+}

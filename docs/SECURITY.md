@@ -26,7 +26,7 @@ Urut dari yang paling mungkin terjadi:
 |---|---|---|---|
 | 1 | Mahasiswa curang (biasa) | Pindah aplikasi, buka catatan, tanya teman | Pemicu kunci + pengawas di ruangan |
 | 2 | Mahasiswa paham teknis | Buka DevTools, ubah request, kirim jawaban saat terkunci, ubah timer, cari kunci jawaban di respons | Server sebagai sumber kebenaran (§5) |
-| 3 | Mahasiswa mengakses data orang lain | Ganti ID sesi di URL (IDOR) | Policy + scoped binding (§4) |
+| 3 | Mahasiswa mengakses data orang lain | Ganti ID sesi di URL (IDOR), memilih nama teman di S-02 | Token perangkat per sesi (§5), nama terpakai dikunci, pengawas melihat lobi |
 | 4 | Orang luar | Tebak password, scanning, akses `.env` | Rate limit, hardening (§9, §10) |
 | 5 | Akun pengajar bocor | Unduh soal, ubah nilai | MFA, audit log (§3, §7) |
 | 6 | Orang dalam | Pengajar/admin mengubah nilai diam-diam | Audit log, perubahan nilai wajib beralasan (§7) |
@@ -37,26 +37,27 @@ Di luar cakupan (sudah diterima): HP kedua, screenshot, kamera, split-screen And
 ## 3. Autentikasi
 
 - Password di-hash dengan hasher bawaan Laravel (bcrypt/argon2). Jangan pernah menyimpan atau me-log password mentah.
-- **Admin dan pengajar wajib MFA** (TOTP). Gunakan MFA bawaan Filament kalau tersedia di versi yang dipasang; kalau tidak, pakai paket 2FA yang terawat. Verifikasi saat instalasi.
-- Password awal mahasiswa dibuat acak (minimal 10 karakter), dibagikan lewat jalur resmi, dan **wajib diganti saat login pertama**.
+- **Admin dan pengajar wajib MFA** (TOTP). Terpasang: MFA bawaan Filament 5 (`AppAuthentication`, dengan kode pemulihan), diwajibkan di panel `/guru` (`isRequired: true`). Admin bisa mereset MFA akun lain dari menu Akun guru.
+- **Siswa tidak punya akun dan password** (DECISIONS #10). Siswa masuk dengan kode ujian lalu memilih nama; identitasnya adalah `device_token` sesi (§5). Semua aturan password di bawah hanya untuk admin dan pengajar.
 - Panjang password minimal 10 karakter, dicek dengan `Password::defaults()` termasuk `uncompromised()`.
 - Regenerasi session saat login (`$request->session()->regenerate()`) dan invalidasi saat logout.
 - Cookie session: `SESSION_SECURE_COOKIE=true`, `http_only=true`, `same_site=lax`.
-- Masa berlaku session: admin/pengajar 120 menit idle. Mahasiswa cukup panjang untuk durasi ujian terlama + 30 menit.
+- Masa berlaku session: admin/pengajar 120 menit idle. Untuk siswa, yang menentukan adalah cookie `device_token` (§5), yang berlaku sampai sesi ujiannya selesai.
 - Akses panel Filament: `User::canAccessPanel()` hanya mengizinkan `admin` dan `pengajar` dengan `is_active = true`.
 - Akun nonaktif (`is_active = false`) tidak bisa login, dan session yang sedang berjalan ikut dihentikan.
-- Pesan error login selalu generik ("Nomor induk atau password salah"). Jangan bedakan "user tidak ada" dan "password salah".
+- Pesan error login selalu generik ("Email atau password salah"). Jangan bedakan "user tidak ada" dan "password salah".
 
 ## 4. Otorisasi
 
 - **Semua** akses data lewat Policy/Gate. Tidak ada `if ($user->role === ...)` di controller atau view.
 - Hak per peran:
-  - `mahasiswa`: hanya sesi miliknya sendiri, hanya ujian untuk angkatannya, hanya saat ujian `open` dan dalam jendela waktu.
-  - `pengajar`: hanya ujian yang ia buat atau ia awasi (`exam_supervisors`). Hanya pengawas ujian tersebut yang bisa membuka kunci dan menambah waktu.
+  - Siswa (tanpa akun): hanya sesi yang `device_token`-nya cocok, hanya nama di kelas peserta ujian itu, hanya saat ujian `ready`/`open`.
+  - `pengajar`: hanya ujian yang ia buat atau ia awasi (`exam_supervisors`). Hanya pengawas ujian tersebut yang bisa memulai ujian, membuka kunci, menambah waktu, dan mengizinkan pindah perangkat. Pengajar boleh mengelola kelas dan siswa.
   - `admin`: semua data, tetapi setiap perubahan nilai tercatat (§7).
-- Route model binding memakai scoping: sesi harus milik ujian di URL, dan milik user yang login.
-- Model memakai `$fillable` yang eksplisit. **Dilarang** `$guarded = []`. Kolom `role`, `score`, `status`, `is_correct`, `points_awarded`, dan `device_token` tidak boleh di-mass-assign dari input user.
-- Respons ke mahasiswa memakai API Resource khusus (`StudentQuestionResource`) yang hanya memuat field yang diizinkan. Jangan pernah `return $model->toArray()` ke mahasiswa.
+- Route model binding memakai scoping: sesi harus milik ujian di URL, dan `device_token` di request harus cocok dengan sesi itu.
+- Model memakai `$fillable` yang eksplisit. **Dilarang** `$guarded = []`. Kolom `role`, `score`, `status`, `is_correct`, `points_awarded`, dan `device_token_hash` tidak boleh di-mass-assign dari input user.
+- Respons ke mahasiswa memakai API Resource khusus (`StudentQuestionResource`) yang hanya memuat field yang diizinkan: `id`, `type`, `body`, `points`, dan opsi (`id`, `body`). Jangan pernah `return $model->toArray()` ke mahasiswa.
+- Gambar soal (`/media/soal/...`) disimpan di disk privat dan hanya diberikan kepada guru ber-MFA yang boleh melihat ujian itu atau perangkat siswa dengan sesi **aktif** ujian itu; selain itu 404.
 
 ## 5. Integritas ujian (tambahan dari docs/GUIDE.md §5)
 
@@ -68,10 +69,13 @@ Di luar cakupan (sudah diterima): HP kedua, screenshot, kamera, split-screen And
   Kalau salah satu gagal, tolak dan catat.
 - Waktu yang dipakai **selalu waktu server**. `client_saved_at` hanya untuk debugging dan tidak memengaruhi keabsahan.
 - Tidak ada masa tenggang setelah `deadline_at`. Yang dinilai adalah jawaban yang sudah tersimpan di server.
-- `device_token`: 32 byte acak (`random_bytes`). Yang disimpan hanya hash SHA-256-nya, dan perbandingan memakai `hash_equals`.
-- Token ujian (`access_token`): rate limit 5 percobaan per menit per mahasiswa. Bisa dibuat ulang oleh pengawas.
-- Endpoint status (polling saat terkunci) hanya mengembalikan `{status, deadline_at}`, tanpa data lain.
-- Skor tidak dikirim ke browser kecuali `show_score_to_student = true` **dan** sesi sudah `submitted`.
+- `device_token`: 32 byte acak (`random_bytes`), dibuat saat siswa memilih nama. Dikirim ke browser sebagai cookie `HttpOnly`, `Secure`, `SameSite=Strict`, sehingga tidak bisa dibaca JavaScript. Yang disimpan di DB hanya hash SHA-256-nya, dan perbandingan memakai `hash_equals`.
+- Nama yang sudah punya sesi tidak membuat sesi kedua. Perangkat baru hanya bisa mengambil alih sesi lewat persetujuan pengawas (`device_requests`, DECISIONS #17); selama menunggu, sesi yang berjalan dikunci `second_device`.
+- Laporan pemicu kunci dari browser hanya menerima alasan `tab_hidden`, `window_blur`, `fullscreen_exit`, `page_hide`; `second_device` dan `manual` hanya dibuat server. Buka kunci hanya oleh pengawas ujian itu (`ExamPolicy::supervise`), dan sesi yang sudah lewat `deadline_at` tidak bisa dihidupkan lagi.
+- Daftar nama di S-02 hanya berisi nomor absen dan nama, tanpa nomor induk atau data lain.
+- Kode ujian (`access_token`) adalah satu-satunya gerbang masuk: hanya berlaku saat ujian `ready`/`open` dan `entry_open = true`, dan bisa dibuat ulang oleh pengawas. Rate limit di §9.
+- Endpoint status (polling di lobi dan saat terkunci) hanya mengembalikan `{status, deadline_at, now}`, tanpa data lain. `now` (waktu server) dipakai browser untuk mengoreksi selisih jam perangkat.
+- Skor tidak dikirim ke browser kecuali `result_visibility = score`, hasil sudah dirilis (`results_released_at`), **dan** sesi sudah `submitted`/`expired`.
 - Pembahasan (`questions.explanation`) tidak pernah dikirim selama ujian.
 
 ## 6. Kerahasiaan soal di sisi pengajar
@@ -91,13 +95,13 @@ Di luar cakupan (sudah diterima): HP kedua, screenshot, kamera, split-screen And
   - perubahan peran user, reset password, dan aktivasi/nonaktivasi akun,
   - setiap ekspor nilai.
 - Isi log: siapa, kapan, nilai lama → nilai baru, alasan, dan IP.
-- Setelah `grading_status = final`, nilai **hanya bisa diubah lewat aksi "Koreksi Nilai"** dengan alasan wajib diisi.
+- Setelah `grading_status = final`, nilai **hanya bisa diubah lewat aksi "Koreksi Nilai"** dengan alasan wajib diisi. Di aplikasi aksi ini bernama "Perbaiki nilai" dan "Perbaiki kunci" (G-10, `ResultsService`); keduanya selalu mewajibkan catatan dan mencatat nilai lama → baru. `grading_status` menjadi `final` saat "Rilis hasil ke siswa".
 - Audit log **tidak bisa diedit atau dihapus** dari aplikasi, termasuk oleh admin.
 
 ## 8. Validasi input dan output
 
 - **XSS**: Blade selalu memakai `{{ }}`. `{!! !!}` hanya boleh untuk HTML yang sudah disanitasi di server.
-  - Kalau isi soal memakai rich text, sanitasi saat **disimpan** dengan allowlist tag (misalnya `symfony/html-sanitizer`), lalu sanitasi lagi saat ditampilkan.
+  - Isi soal memakai rich text (DECISIONS #16, #18; tag format `b/strong`, `i/em`, `u`): disanitasi saat **disimpan** (model `Question`) dengan allowlist `App\Support\QuestionHtml` (`symfony/html-sanitizer`), lalu disanitasi lagi saat ditampilkan.
 - **SQL injection**: hanya Eloquent atau Query Builder dengan binding. Dilarang menyisipkan variabel ke `DB::raw()` atau `whereRaw()` tanpa binding.
 - **CSRF**: proteksi bawaan Laravel tetap aktif. Request `fetch` dari halaman ujian menyertakan header `X-CSRF-TOKEN`.
 - **Upload PDF**: validasi `mimetypes:application/pdf` (berdasarkan isi file, bukan ekstensi), maksimal 20 MB, simpan dengan nama acak di disk privat, dan jangan pernah dieksekusi atau disajikan langsung.
@@ -113,12 +117,16 @@ Di luar cakupan (sudah diterima): HP kedua, screenshot, kamera, split-screen And
 
 | Endpoint | Batas | Kunci |
 |---|---|---|
-| Login | 5/menit | username + IP |
-| Input token ujian | 5/menit | user |
+| Login | 5/menit | bawaan halaman login Filament |
+| Input kode ujian | 10/menit per session browser, 120/menit per IP | session, IP (satu kelas berbagi IP WiFi yang sama) |
+| Pilih nama | 10/menit | session browser |
 | Simpan jawaban | 120/menit | sesi |
-| Status (polling saat terkunci) | 40/menit | sesi |
-| Heartbeat | 10/menit | sesi |
-| Monitoring pengawas | 30/menit | user |
+| Status (polling di lobi / saat terkunci) | 40/menit | sesi |
+| Lapor pemicu kunci | 20/menit | sesi |
+| Alasan "Minta dibuka" (S-05) | 10/menit | sesi |
+| Polling "Menunggu izin pengawas" | 40/menit | session browser |
+| Heartbeat | (digabung dengan simpan jawaban: request simpan kosong tiap 25 detik) | sesi |
+| Monitoring pengawas (G-08, G-09) | 30/menit | user + halaman (`App\Filament\Concerns\ThrottlesMonitoring`, dipasang di komponen karena polling Livewire memakai `/livewire/update` bersama) |
 | Upload PDF impor AI | 10/jam | user |
 | Reset password | 3/jam | user |
 
@@ -127,6 +135,7 @@ Gunakan `RateLimiter::for()` di `AppServiceProvider` dengan nama limiter yang je
 ## 10. Konfigurasi produksi dan hardening
 
 ### Wajib sebelum go-live
+Sebagian besar butir di bawah diperiksa otomatis oleh `php artisan ikhtibar:check --http` (langkah di `docs/DEPLOY.md`).
 - `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` terisi.
 - **Document root mengarah ke `public/`.** Uji: `https://<domain>/.env` dan `https://<domain>/composer.json` harus 404/403.
 - Paksa HTTPS (`URL::forceScheme('https')` di production) dan aktifkan HSTS.
@@ -152,8 +161,12 @@ Gunakan `RateLimiter::for()` di `AppServiceProvider` dengan nama limiter yang je
 
 ## 11. Dependency
 
-- `composer audit` dan `npm audit --omit=dev` dijalankan di CI. Gagalkan build untuk kerentanan **high/critical**.
-- Aktifkan Dependabot (atau sejenisnya) di repo GitHub.
+- `composer audit` dan `npm audit` dijalankan di CI. Gagalkan build untuk kerentanan **high/critical**.
+  - Terpasang: `.github/workflows/ci.yml` (job "Audit dependency"), di setiap push/PR dan mingguan.
+  - Composer: paket produksi (`--no-dev`) menggagalkan build; seluruh paket dilaporkan saja.
+  - npm diaudit **seluruhnya**, bukan `--omit=dev`: semua paket npm tercatat sebagai devDependencies, padahal Alpine (CSP) ikut dibundel ke halaman ujian siswa.
+- Aktifkan Dependabot (atau sejenisnya) di repo GitHub. Terpasang: `.github/dependabot.yml` (composer, npm, GitHub Actions; bulanan, dikelompokkan), plus Dependabot alerts dan security updates di pengaturan repo.
+- CI juga menjalankan seluruh test di SQLite dan MySQL 8.4 dengan PHP 8.4, serta `pint --test`.
 - Laravel, Filament, dan paket keamanan diperbarui minimal sebulan sekali di luar periode ujian.
 - Jangan memasang paket yang tidak terawat (lebih dari 12 bulan tanpa rilis) untuk fungsi keamanan.
 
@@ -177,6 +190,7 @@ Gunakan `RateLimiter::for()` di `AppServiceProvider` dengan nama limiter yang je
   - otomatis mingguan (via scheduler),
   - **manual sebelum dan sesudah setiap periode ujian**.
 - Uji pemulihan backup minimal sekali sebelum go-live.
+- Terpasang: `php artisan ikhtibar:backup` (mysqldump → gzip → openssl AES-256, kata sandi `BACKUP_PASSWORD`, 8 file terbaru di `storage/app/backups`), terjadwal tiap Minggu 02.00 WITA. Salinan di luar server diunduh manual setelah setiap ujian. Prosedur pulih ada di `docs/DEPLOY.md` §C, sudah diuji di MySQL lokal; uji lagi di hosting sebelum go-live.
 
 ## 15. Checklist hari ujian
 
@@ -202,18 +216,22 @@ Gunakan `RateLimiter::for()` di `AppServiceProvider` dengan nama limiter yang je
 
 Selain test di `docs/GUIDE.md` §12:
 
-- [ ] Mahasiswa tidak bisa membuka panel Filament (403).
-- [ ] Mahasiswa A tidak bisa membaca atau menyimpan ke sesi mahasiswa B (IDOR).
-- [ ] Pengajar yang bukan pengawas tidak bisa membuka kunci sesi.
-- [ ] Respons soal ke mahasiswa tidak mengandung `is_correct` maupun `explanation`.
-- [ ] Soal tidak bisa diambil sebelum sesi `active`.
-- [ ] Jawaban untuk `question_id` di luar layout sesi ditolak.
-- [ ] Jawaban dengan `question_option_id` dari soal lain ditolak.
-- [ ] Rate limit login dan token ujian berfungsi.
-- [ ] Field `score`/`role`/`is_correct` tidak bisa diubah lewat mass assignment.
-- [ ] Ekspor Excel meng-escape sel yang diawali `=`, `+`, `-`, `@`.
-- [ ] HTML berbahaya (`<script>`, `onerror=`) di isi soal tersanitasi.
-- [ ] Perubahan nilai setelah `final` tanpa alasan ditolak, dan perubahan yang sah tercatat di audit log.
+- [x] Tanpa login pengajar/admin, panel Filament tidak bisa dibuka. (`GuruPanelTest`)
+- [x] Token perangkat sesi A tidak bisa membaca atau menyimpan ke sesi B (IDOR). (`StudentExamHttpTest`)
+- [x] Nama yang sudah punya sesi tidak membuat sesi kedua; perangkat lain harus menunggu izin pengawas dan sesi terkunci `second_device`. (`IntegrityTest`, `StudentEntryHttpTest`)
+- [x] Kode ujian ditolak saat ujian `draft`/`closed` atau pintu masuk ditutup. (`ExamEntryTest`)
+- [x] Pengajar yang bukan pengawas tidak bisa membuka kunci sesi. (`IntegrityTest`)
+- [x] Respons soal ke mahasiswa tidak mengandung `is_correct` maupun `explanation`. (`StudentExamHttpTest`)
+- [x] Soal tidak bisa diambil sebelum sesi `active`. (`StudentExamHttpTest`)
+- [x] Jawaban untuk `question_id` di luar layout sesi ditolak. (`StudentExamHttpTest`)
+- [x] Jawaban dengan `question_option_id` dari soal lain ditolak. (`StudentExamHttpTest`)
+- [x] Rate limit login dan kode ujian berfungsi. (`GuruPanelTest`, `StudentEntryHttpTest`)
+- [x] Field `score`/`role`/`is_correct` tidak bisa diubah lewat mass assignment. (`QuestionIntegrityTest`)
+- [x] Ekspor Excel menulis teks sebagai string eksplisit, jadi sel yang diawali `=`, `+`, `-`, `@` tidak menjadi formula. (`ResultsTest`)
+- [x] HTML berbahaya (`<script>`, `onerror=`) di isi soal tersanitasi. (`PrototypeAlignmentTest`)
+- [x] Perubahan nilai setelah `final` tanpa alasan ditolak, dan perubahan yang sah tercatat di audit log. (`ResultsTest`)
+- [x] Keluaran AI dengan field tak dikenal, kunci ganda, atau bentuk salah ditolak seluruhnya; HTML dari AI di-escape; soal AI selalu `draft` dan hanya disetujui per soal oleh pengajar (tercatat di audit log). (`QuestionImportTest`)
+- [x] Upload impor hanya PDF, maksimal 20 MB, nama acak di disk privat, 10 per jam per user; PDF sumber dihapus setelah ditinjau atau 30 hari. (`QuestionImportTest`)
 
 ## 18. Melaporkan celah keamanan
 

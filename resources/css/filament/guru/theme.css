@@ -1,0 +1,811 @@
+@import '../../../../vendor/filament/filament/resources/css/theme.css';
+@import '@fontsource/amiri/arabic-400.css';
+
+@source '../../../../app/Filament/**/*';
+@source '../../../../resources/views/filament/**/*';
+
+/*
+ * Panel guru mengikuti prototype (canvas) dan design system "Ikhtibar":
+ * neumorphism lembut di atas Off-White, Sage untuk identitas, Tomato untuk aksi utama/peringatan.
+ * https://claude.ai/artifact/BKSuFgxWoro9LkBo5NJAiv · https://claude.ai/artifact/1AFtpbPdvEskRRkbzu4hvq
+ *
+ * Aturan di file ini sengaja di luar @layer supaya menimpa gaya komponen Filament.
+ */
+
+:root {
+    --ik-surface: #f7f5ef;
+    --ik-sunken: #efece4;
+    --ik-shadow-dark: #d6d2c6;
+    --ik-sage: #9caf88;
+    --ik-sage-soft: #dce4d3;
+    --ik-sage-ink: #4e6240;
+    --ik-tomato: #e8412c;
+    --ik-tomato-deep: #b8301e;
+    --ik-tomato-soft: #f9dad4;
+    --ik-ink: #2f3a2a;
+    --ik-muted: #646b5e;
+    --ik-line: #e4e0d6;
+    --ik-raised: 6px 6px 14px #d6d2c6, -6px -6px 14px #ffffff;
+    --ik-raised-sm: 3px 3px 7px #d6d2c6, -3px -3px 7px #ffffff;
+    --ik-inset: inset 4px 4px 9px #d6d2c6, inset -4px -4px 9px #ffffff;
+}
+
+/* ---------- Kerangka ---------- */
+
+.fi-body,
+.fi-layout,
+.fi-main-ctn,
+.fi-simple-layout {
+    background: var(--ik-surface);
+    color: var(--ik-ink);
+}
+
+.fi-main {
+    padding: 32px 40px;
+}
+
+.fi-breadcrumbs {
+    display: none;
+}
+
+/* Judul 28px; subjudul tampil sebagai "eyebrow" di atas judul, seperti prototype */
+.fi-header > div:first-child {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 4px;
+}
+.fi-header-heading {
+    font-size: 28px;
+    line-height: 34px;
+    font-weight: 700;
+    color: var(--ik-ink);
+    letter-spacing: 0;
+}
+.fi-header-subheading {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ik-muted);
+}
+
+/* ---------- Sidebar ---------- */
+
+.fi-sidebar {
+    background: var(--ik-surface);
+    border: 0;
+    box-shadow: none;
+}
+.fi-sidebar-header {
+    background: transparent;
+    box-shadow: none;
+    border: 0;
+    padding: 32px 20px 8px;
+    height: auto;
+}
+.fi-sidebar-nav {
+    padding: 24px 20px;
+    gap: 12px;
+}
+.fi-sidebar-item-icon {
+    display: none;
+}
+.fi-sidebar-item-btn {
+    padding: 12px 16px;
+    border-radius: 16px;
+    font-weight: 600;
+    color: var(--ik-ink);
+}
+.fi-sidebar-item-btn:hover {
+    background: transparent;
+    box-shadow: var(--ik-raised-sm);
+}
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+    background: var(--ik-sunken);
+    box-shadow: var(--ik-inset);
+}
+.fi-sidebar-item.fi-active .fi-sidebar-item-label {
+    color: var(--ik-sage-ink);
+    font-weight: 700;
+}
+.fi-sidebar-item-label {
+    font-size: 15px;
+}
+.fi-sidebar-group-label {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: var(--ik-muted);
+    text-transform: uppercase;
+}
+
+.ik-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.ik-logo-tile {
+    flex: none;
+    display: grid;
+    place-items: center;
+    background: #ffffff;
+    border-radius: 16px;
+    box-shadow: var(--ik-raised-sm);
+}
+.ik-brand .ik-logo-tile {
+    width: 52px;
+    height: 52px;
+}
+.ik-brand .ik-logo-tile img {
+    width: 44px;
+    height: 44px;
+    object-fit: contain;
+}
+.ik-brand-name {
+    font-weight: 800;
+    font-size: 18px;
+    line-height: 22px;
+    color: var(--ik-ink);
+}
+.ik-brand-sub {
+    font-size: 12px;
+    color: var(--ik-muted);
+}
+
+.ik-sidebar-footer {
+    padding: 16px 36px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 13px;
+}
+.ik-sidebar-footer .ik-user {
+    font-weight: 700;
+}
+.ik-link {
+    color: var(--ik-sage-ink);
+    font-weight: 600;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    text-align: start;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+.ik-link:hover {
+    color: var(--ik-ink);
+}
+
+/* ---------- Kartu (section, tabel, widget, modal) ---------- */
+
+.fi-section:not(.fi-section-not-contained),
+.fi-ta-ctn,
+.fi-wi-stats-overview-stat,
+.fi-fo-repeater-item,
+.ik-card {
+    background: var(--ik-surface);
+    border-radius: 24px;
+    box-shadow: var(--ik-raised);
+    --tw-ring-shadow: 0 0 #0000;
+    border: 0;
+}
+.ik-card {
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+.fi-section-header-heading,
+.ik-card h2 {
+    font-size: 20px;
+    line-height: 26px;
+    font-weight: 700;
+    color: var(--ik-ink);
+    margin: 0;
+}
+.fi-section-header-description {
+    color: var(--ik-muted);
+}
+.fi-section-header,
+.fi-section-content-ctn {
+    border-color: transparent;
+}
+
+.fi-modal-window {
+    background: var(--ik-surface);
+    border-radius: 24px;
+    box-shadow: var(--ik-raised);
+}
+
+/* ---------- Tabel ---------- */
+
+.fi-ta-header-cell {
+    font-size: 12px;
+    letter-spacing: 0.5px;
+    color: var(--ik-muted);
+    background: transparent;
+}
+.fi-ta-table,
+.fi-ta-header-ctn,
+.fi-ta-content,
+.fi-ta-ctn > div {
+    background: transparent;
+}
+.fi-ta-table > thead,
+.fi-ta-row {
+    background: transparent;
+}
+.fi-ta-table > tbody > tr,
+.fi-ta-row {
+    border-top: 1px solid var(--ik-line);
+}
+.fi-ta-table,
+.fi-ta-table > tbody,
+.fi-ta-table > thead {
+    border-color: var(--ik-line);
+}
+.fi-ta-row:hover {
+    background: rgba(239, 236, 228, 0.5);
+}
+.fi-ta-header-toolbar,
+.fi-ta-footer,
+.fi-pagination {
+    border-color: var(--ik-line);
+}
+
+/* ---------- Isian ---------- */
+
+.fi-input-wrp {
+    background: var(--ik-sunken);
+    border-radius: 14px;
+    box-shadow: var(--ik-inset);
+    --tw-ring-shadow: 0 0 #0000;
+}
+.fi-input-wrp:focus-within {
+    box-shadow: var(--ik-inset), 0 0 0 3px var(--ik-sage-ink);
+}
+.fi-input,
+.fi-select-input {
+    background: transparent;
+    color: var(--ik-ink);
+    font-size: 15px;
+}
+.fi-fo-field-label-content {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ik-muted);
+}
+.fi-toggle.fi-toggle-on {
+    background: var(--ik-sage-ink);
+}
+.fi-toggle.fi-toggle-off {
+    background: var(--ik-sunken);
+    box-shadow: var(--ik-inset);
+}
+
+/* ---------- Tombol ---------- */
+
+.fi-btn {
+    border-radius: 12px;
+    padding: 10px 16px;
+    font-weight: 700;
+    font-size: 14px;
+    min-height: 40px;
+}
+.fi-btn:not(.fi-outlined):not(.fi-color),
+.fi-btn.fi-color-gray:not(.fi-outlined),
+.fi-btn.fi-outlined {
+    background: var(--ik-surface);
+    color: var(--ik-ink);
+    box-shadow: var(--ik-raised-sm);
+    --tw-ring-shadow: 0 0 #0000;
+}
+.fi-btn.fi-outlined.fi-color-danger,
+.fi-btn.fi-color-gray.ik-danger-text {
+    color: var(--ik-tomato-deep);
+}
+.fi-btn.fi-color-primary:not(.fi-outlined),
+.fi-btn.fi-color-success:not(.fi-outlined) {
+    background: var(--ik-sage-ink);
+    color: #ffffff;
+    box-shadow: none;
+}
+.fi-btn.fi-color-primary:not(.fi-outlined):hover,
+.fi-btn.fi-color-success:not(.fi-outlined):hover {
+    background: var(--ik-ink);
+}
+.fi-btn.fi-color-primary > .fi-icon,
+.fi-btn.fi-color-success > .fi-icon,
+.fi-btn.fi-color-warning > .fi-icon,
+.fi-btn.fi-color-danger:not(.fi-outlined) > .fi-icon {
+    color: #ffffff;
+}
+/* Aksi utama (tomato): satu per layar. Label 18px/700 agar teks putih kontras (DS). */
+.fi-btn.fi-color-warning:not(.fi-outlined) {
+    background: var(--ik-tomato);
+    color: #ffffff;
+    box-shadow: none;
+    font-size: 18px;
+    padding: 14px 24px;
+    border-radius: 16px;
+}
+.fi-btn.fi-color-warning:not(.fi-outlined):hover {
+    background: var(--ik-tomato-deep);
+}
+.fi-btn.fi-color-danger:not(.fi-outlined) {
+    background: var(--ik-tomato-deep);
+    color: #ffffff;
+    box-shadow: none;
+}
+.fi-btn:active:not([disabled]) {
+    box-shadow: var(--ik-inset);
+}
+.fi-btn[disabled],
+.fi-btn.fi-disabled {
+    background: var(--ik-line);
+    color: var(--ik-muted);
+    box-shadow: none;
+    opacity: 1;
+}
+.fi-icon-btn {
+    border-radius: 12px;
+}
+
+/* ---------- Badge (status) ---------- */
+
+.fi-badge {
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-weight: 700;
+    font-size: 12px;
+    --tw-ring-shadow: 0 0 #0000;
+    box-shadow: none;
+}
+.fi-badge.fi-color-primary {
+    background: var(--ik-sage-ink);
+    color: #ffffff;
+}
+.fi-badge.fi-color-success {
+    background: var(--ik-sage-soft);
+    color: var(--ik-sage-ink);
+}
+.fi-badge.fi-color-danger {
+    background: var(--ik-tomato-soft);
+    color: var(--ik-tomato-deep);
+}
+.fi-badge.fi-color-warning {
+    background: var(--ik-tomato);
+    color: #ffffff;
+}
+.fi-badge.fi-color-gray {
+    background: var(--ik-sunken);
+    color: var(--ik-ink);
+}
+.fi-badge .fi-badge-label {
+    color: inherit;
+}
+
+/* ---------- Tab / langkah (1. Info · 2. Soal · 3. Setelan & cek) ---------- */
+
+.fi-tabs {
+    background: transparent;
+    box-shadow: none;
+    --tw-ring-shadow: 0 0 #0000;
+    gap: 12px;
+    padding: 0;
+}
+.fi-tabs-item {
+    padding: 10px 18px;
+    border-radius: 14px;
+    font-weight: 700;
+    font-size: 14px;
+    background: var(--ik-surface);
+    box-shadow: var(--ik-raised-sm);
+    color: var(--ik-ink);
+}
+.fi-tabs-item .fi-tabs-item-label {
+    color: inherit;
+}
+.fi-tabs-item.fi-active {
+    background: var(--ik-sunken);
+    box-shadow: var(--ik-inset);
+    color: var(--ik-sage-ink);
+}
+
+/* ---------- Halaman sederhana (login, MFA) ---------- */
+
+.fi-simple-main {
+    background: var(--ik-surface);
+    border-radius: 24px;
+    box-shadow: var(--ik-raised);
+    --tw-ring-shadow: 0 0 #0000;
+    max-width: 420px;
+    padding: 24px;
+}
+.fi-simple-header .fi-logo {
+    display: none;
+}
+.fi-simple-header-heading {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--ik-ink);
+}
+.fi-simple-header-subheading {
+    color: var(--ik-muted);
+    font-size: 14px;
+}
+.ik-login-logo {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 12px;
+}
+.ik-login-logo .ik-logo-tile {
+    width: 88px;
+    height: 88px;
+}
+.ik-login-logo img {
+    width: 80px;
+    height: 80px;
+    object-fit: contain;
+}
+.ik-login-footer {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 4px;
+    font-size: 13px;
+    text-align: center;
+    color: var(--ik-muted);
+}
+.ik-login-footer a {
+    color: var(--ik-sage-ink);
+    font-weight: 700;
+}
+
+/* ---------- Komponen halaman kustom (editor soal, kelas & siswa, monitoring) ---------- */
+
+.ik-raised { background: var(--ik-surface); box-shadow: var(--ik-raised); }
+.ik-raised-sm { background: var(--ik-surface); box-shadow: var(--ik-raised-sm); }
+.ik-inset { background: var(--ik-sunken); box-shadow: var(--ik-inset); }
+.ik-muted { color: var(--ik-muted); }
+.ik-eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.5px; color: var(--ik-muted); text-transform: uppercase; }
+.ik-error-text { color: var(--ik-tomato-deep); }
+.ik-notice { border-radius: 16px; padding: 14px 16px; font-size: 14px; }
+
+.ik-pill {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 12px;
+}
+.ik-pill-ok { background: var(--ik-sage-soft); color: var(--ik-sage-ink); }
+.ik-pill-bad { background: var(--ik-tomato-soft); color: var(--ik-tomato-deep); }
+.ik-pill-info { background: var(--ik-sunken); color: var(--ik-ink); }
+.ik-pill-solid { background: var(--ik-sage-ink); color: #ffffff; }
+.ik-pill-alert { background: var(--ik-tomato); color: #ffffff; }
+
+.ik-list-btn {
+    border: 0;
+    text-align: start;
+    width: 100%;
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 14px;
+    color: var(--ik-ink);
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    align-items: center;
+    background: var(--ik-surface);
+    box-shadow: var(--ik-raised-sm);
+    cursor: pointer;
+}
+.ik-list-btn[aria-current='true'] {
+    background: var(--ik-sunken);
+    box-shadow: var(--ik-inset);
+}
+.ik-list-btn:focus-visible,
+.ik-btn:focus-visible,
+.ik-key:focus-visible,
+.ik-field:focus-visible {
+    outline: 3px solid var(--ik-sage-ink);
+    outline-offset: 2px;
+}
+
+.ik-btn {
+    border: 0;
+    border-radius: 12px;
+    padding: 10px 16px;
+    min-height: 40px;
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--ik-ink);
+    background: var(--ik-surface);
+    box-shadow: var(--ik-raised-sm);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.ik-btn:active { box-shadow: var(--ik-inset); }
+.ik-btn-danger-text { color: var(--ik-tomato-deep); }
+.ik-btn-sage { background: var(--ik-sage-ink); color: #ffffff; box-shadow: none; }
+.ik-btn-sage:hover { background: var(--ik-ink); }
+.ik-btn[disabled] { background: var(--ik-line); color: var(--ik-muted); box-shadow: none; cursor: not-allowed; }
+
+.ik-field {
+    border: 0;
+    border-radius: 14px;
+    padding: 12px 16px;
+    font-size: 15px;
+    color: var(--ik-ink);
+    background: var(--ik-sunken);
+    box-shadow: var(--ik-inset);
+    width: 100%;
+}
+.ik-label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: var(--ik-muted); }
+
+.ik-option-row {
+    border-radius: 12px;
+    padding: 10px 16px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+.ik-option-row.ik-is-key {
+    background: var(--ik-sunken);
+    box-shadow: var(--ik-inset);
+}
+.ik-option-row .ik-field {
+    background: transparent;
+    box-shadow: none;
+    padding: 8px 0;
+}
+.ik-option-row.ik-is-key .ik-field {
+    font-weight: 700;
+    color: var(--ik-sage-ink);
+}
+.ik-key {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid var(--ik-muted);
+    background: transparent;
+    flex: none;
+    cursor: pointer;
+    padding: 0;
+}
+.ik-key[aria-pressed='true'] {
+    border-color: var(--ik-sage-ink);
+    background: var(--ik-sage);
+}
+.ik-arabic { font-family: 'Amiri', 'Traditional Arabic', serif; font-size: 24px; line-height: 40px; }
+
+.ik-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ik-table th { text-align: start; color: var(--ik-muted); font-size: 12px; letter-spacing: 0.5px; padding: 0 12px 8px; font-weight: 600; }
+.ik-table td { padding: 12px; border-top: 1px solid var(--ik-line); }
+.ik-stat-value { font-size: 32px; font-weight: 800; line-height: 1.1; }
+.ik-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 800; letter-spacing: 2px; }
+
+/* ---------- Penyesuaian setelah perbandingan dengan prototype ---------- */
+
+/* Tombol nonaktif menang atas warna (mis. "Buka lobi" tomato saat belum lengkap). */
+.fi-btn.fi-btn:is([disabled], .fi-disabled):not(.fi-force-enabled) {
+    background: var(--ik-line);
+    color: var(--ik-muted);
+    box-shadow: none;
+}
+.fi-btn.fi-btn:is([disabled], .fi-disabled) > .fi-icon {
+    color: var(--ik-muted);
+}
+
+/* Langkah editor: pil rata kiri, tanpa ikon (G-04–G-06). */
+.fi-page-sub-navigation-tabs,
+.fi-tabs {
+    justify-content: flex-start;
+    margin-inline: 0;
+}
+.fi-tabs-item > .fi-icon {
+    display: none;
+}
+
+/* Menu "⋯" sebagai tombol ikon timbul. */
+.fi-icon-btn {
+    background: var(--ik-surface);
+    box-shadow: var(--ik-raised-sm);
+    width: 40px;
+    height: 40px;
+}
+
+/* Filter daftar ujian ringkas seperti prototype (hanya kolom Status). */
+.fi-ta-filters-header,
+.fi-ta-filters-actions-ctn {
+    display: none;
+}
+.fi-ta-filters-above-content-ctn {
+    padding: 16px 24px 0;
+    border: 0;
+}
+
+/* Pil tab di dalam halaman (G-10 Rekap · Jawaban per siswa · Perbaiki kunci) */
+.ik-tab {
+    border: 0;
+    cursor: pointer;
+    padding: 10px 18px;
+    border-radius: 14px;
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--ik-ink);
+    background: var(--ik-surface);
+    box-shadow: var(--ik-raised-sm);
+}
+.ik-tab[aria-current='page'] {
+    background: var(--ik-sunken);
+    box-shadow: var(--ik-inset);
+    color: var(--ik-sage-ink);
+}
+.ik-stack .fi-btn {
+    width: 100%;
+}
+
+/* Lembar jawaban siap cetak */
+@media print {
+    .no-print { display: none !important; }
+}
+
+/* ---------- G-02: filter di atas, tabel sebagai kartu ---------- */
+.fi-ta-ctn {
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0;
+    overflow: visible;
+}
+.fi-ta-header-ctn,
+.fi-ta-filters-above-content-ctn {
+    background: transparent;
+    border: 0;
+    padding: 0 0 24px;
+}
+.fi-ta-header-toolbar {
+    display: none;
+}
+.fi-ta-content-ctn {
+    background: var(--ik-surface);
+    border-radius: 24px 24px 0 0;
+    box-shadow: var(--ik-raised);
+    padding: 12px 24px 0;
+}
+.fi-ta-main > .fi-pagination {
+    background: var(--ik-surface);
+    border-radius: 0 0 24px 24px;
+    box-shadow: 6px 6px 14px #d6d2c6;
+    padding: 12px 24px 16px;
+    border: 0;
+}
+.fi-ta-content-ctn:last-child {
+    border-radius: 24px;
+    padding-bottom: 12px;
+}
+.ik-code,
+.ik-code * {
+    letter-spacing: 3px;
+}
+
+/* ---------- G-08: pil status, lonceng, tombol tomato-teks ---------- */
+.fi-btn.fi-color-gray.ik-danger-text,
+.fi-btn.ik-danger-text,
+.ik-btn.ik-danger-text {
+    color: var(--ik-tomato-deep);
+}
+.ik-alert-chip {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: var(--ik-tomato-soft);
+    color: var(--ik-tomato-deep);
+    font-weight: 700;
+    font-size: 13px;
+}
+.ik-stat-sage { color: var(--ik-sage-ink); }
+.ik-stat-alert { color: var(--ik-tomato-deep); }
+.fi-ta-filters-above-content-ctn .fi-ta-filters {
+    max-width: 560px;
+}
+.fi-ta-table > thead,
+.fi-ta-table > thead > tr,
+.fi-ta-table > thead > tr > th {
+    background: transparent;
+}
+
+/* ---------- G-05 editor teks soal ---------- */
+.ik-btn-icon {
+    width: 40px;
+    padding: 0;
+    justify-content: center;
+    flex: none;
+}
+.ik-arabic-field {
+    resize: vertical;
+    min-height: 136px;
+    font-size: 24px;
+    line-height: 40px;
+}
+.ik-rich-box {
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.ik-rich-toolbar {
+    display: flex;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ik-muted);
+}
+.ik-rich-toolbar button {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    padding: 4px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+.ik-rich-toolbar button:hover {
+    background: var(--ik-surface);
+    box-shadow: var(--ik-raised-sm);
+    color: var(--ik-ink);
+}
+.ik-rich-toolbar button:focus-visible {
+    outline: 3px solid var(--ik-sage-ink);
+}
+.ik-rich {
+    min-height: 120px;
+    outline: none;
+    font-weight: 400;
+    font-size: 15px;
+    line-height: 24px;
+    color: var(--ik-ink);
+    overflow-wrap: anywhere;
+}
+.ik-rich:focus-visible {
+    box-shadow: 0 0 0 3px var(--ik-sage-ink);
+    border-radius: 8px;
+}
+.ik-rich p,
+.ik-rich-view p {
+    margin: 0 0 4px;
+}
+.ik-rich p[dir='rtl'],
+.ik-rich-view p[dir='rtl'] {
+    font-family: 'Amiri', 'Traditional Arabic', serif;
+    font-size: 24px;
+    line-height: 40px;
+}
+.ik-rich img,
+.ik-rich-view img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 12px;
+    margin: 4px 0;
+}
+
+
+/* Unggah file (impor PDF, G-05): area seret-lepas memakai bidang cekung design system. */
+.fi-fo-file-upload .filepond--panel-root {
+    background: var(--ik-sunken);
+    box-shadow: var(--ik-inset);
+    border: 0;
+    border-radius: 14px;
+}
+.fi-fo-file-upload .filepond--root { border: 0; box-shadow: none; }
+.fi-fo-file-upload .filepond--drop-label { color: var(--ik-muted); }
+.fi-fo-file-upload .filepond--drop-label .filepond--label-action { color: var(--ik-sage-ink); font-weight: 700; text-decoration-color: currentColor; }
