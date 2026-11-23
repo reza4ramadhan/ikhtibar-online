@@ -19,7 +19,7 @@ class ProductionCheck extends Command
 {
     protected $signature = 'ikhtibar:check
         {--http : Juga cek dari luar lewat APP_URL (.env dan composer.json harus 404/403, HSTS aktif)}
-        {--before-deploy : Gagal kalau ada ujian yang sedang berjalan (lobi/ujian terbuka)}';
+        {--before-deploy : Hanya cek ujian yang sedang berjalan (lobi/ujian terbuka); dipakai skrip deploy}';
 
     protected $description = 'Periksa konfigurasi produksi Ikhtibar (SECURITY §10)';
 
@@ -37,6 +37,15 @@ class ProductionCheck extends Command
 
     public function handle(): int
     {
+        // Sebelum deploy yang menentukan hanya "ada ujian berjalan atau tidak". Kegagalan lain
+        // (mis. cek HTTP) justru sering diperbaiki oleh deploy itu sendiri.
+        if ($this->option('before-deploy')) {
+            $this->checkExams();
+            $this->table(['', 'Pemeriksaan', 'Keterangan'], $this->rows);
+
+            return $this->failures > 0 ? self::FAILURE : self::SUCCESS;
+        }
+
         $this->checkApp();
         $this->checkPhp();
         $this->checkDatabase();
@@ -134,7 +143,7 @@ class ProductionCheck extends Command
     private function checkAccounts(): void
     {
         $active = User::query()->where('is_active', true);
-        $this->expect((clone $active)->exists(), 'Ada akun guru/admin aktif', 'buat lewat php artisan tinker atau seeder');
+        $this->expect((clone $active)->exists(), 'Ada akun guru/admin aktif', 'php artisan ikhtibar:make-admin <email> "<nama>"');
         $withoutMfa = (clone $active)->whereNull('app_authentication_secret')->count();
         $this->warnUnless($withoutMfa === 0, 'Semua akun aktif sudah MFA', "{$withoutMfa} akun belum mengatur MFA (akan diminta saat login)");
     }

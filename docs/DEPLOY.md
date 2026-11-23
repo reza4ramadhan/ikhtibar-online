@@ -3,7 +3,7 @@
 Panduan memasang dan memperbarui aplikasi di **Hostinger Business** (akun yang sama dengan SIMTAD) di **`https://ujian.simtad.or.id`** (DECISIONS #9, #21, #22).
 Batasan hosting ada di `docs/GUIDE.md` §3; syarat keamanan produksi di `docs/SECURITY.md` §10.
 
-Ringkasnya: aplikasi diletakkan di `~/ikhtibar` (di luar `public_html`), dan folder subdomain `~/domains/simtad.or.id/public_html/ujian` diganti symlink ke `~/ikhtibar/public`. Deploy dilakukan dari laptop dengan `scripts/deploy.sh`, yang mengirim kode lewat SSH (rsync) lalu menjalankan `composer install` dan migrasi di server.
+Ringkasnya: aplikasi diletakkan di `~/ikhtibar` (di luar `public_html`), dan folder subdomain `~/domains/simtad.or.id/public_html/ujian` berisi salinan `public/` yang diperbarui skrip deploy (Hostinger tidak mengikuti symlink). Deploy dilakukan dari laptop dengan `scripts/deploy.sh`, yang mengirim kode lewat SSH (rsync) lalu menjalankan `composer install` dan migrasi di server.
 
 > Hal yang ditandai **(cek)** adalah detail Hostinger yang bisa berbeda per akun. Pastikan di hPanel sebelum melanjutkan.
 
@@ -47,17 +47,13 @@ hPanel → **Databases → MySQL Databases**: buat database dan **user baru khus
    `BACKUP_PASSWORD` minimal 16 karakter. **Simpan juga di pengelola password lembaga**: tanpa kata sandi ini backup tidak bisa dibuka.
 6. Jalankan lagi `scripts/deploy.sh` dari laptop. Kali ini skrip memasang dependency, membuat `APP_KEY` (sekali saja), menjalankan migrasi, dan mengisi cache.
 
-### 5. Arahkan subdomain ke folder `public/`
-Di server, ganti folder subdomain dengan symlink ke `~/ikhtibar/public`:
-```bash
-SUB=~/domains/simtad.or.id/public_html/ujian
-ls -la "$SUB"                                     # pastikan isinya hanya file bawaan Hostinger
-mv "$SUB" ~/ujian.lama && ln -s ~/ikhtibar/public "$SUB"
-```
-- Hanya isi `public/` yang bisa diakses dari internet. `.env`, `storage/`, dan kode lain tetap di luar jangkauan.
-- Folder lama dipindah ke luar `public_html` supaya tidak bisa diakses. Hapus `~/ujian.lama` setelah situs berjalan.
-- `public/.htaccess` mengalihkan `simtad.or.id/ujian/…` ke `https://ujian.simtad.or.id/…`, jadi aplikasi hanya punya satu alamat.
-- Kalau setelah symlink halaman tampil 403/404, kemungkinan server tidak mengikuti symlink. Kembalikan folder lama (`rm "$SUB" && mv ~/ujian.lama "$SUB"`) dan beri tahu pengembang: alternatifnya, folder itu diisi salinan `public/` dengan path `index.php` disesuaikan, dan skrip deploy perlu diubah.
+### 5. Folder web subdomain (otomatis)
+Hostinger **tidak mengikuti symlink** dari folder subdomain ke luar `public_html`. Ini sudah dicoba pada deploy pertama (2026-11-23): hasilnya 404. Karena itu `scripts/deploy.sh`, dengan `DEPLOY_PUBLIC_DIR` terisi, mengisi `~/domains/simtad.or.id/public_html/ujian` dengan **salinan `public/`** pada setiap deploy:
+- `index.php` dibuat ulang dengan path absolut ke `~/ikhtibar` (vendor, bootstrap, mode pemeliharaan).
+- `.htaccess` ikut tersalin, termasuk blok PHP 8.4 dan pengalihan `simtad.or.id/ujian`.
+- Kode aplikasi, `.env`, dan `storage/` tetap di `~/ikhtibar`, di luar jangkauan web.
+
+Tidak ada langkah manual. Folder bawaan Hostinger (`default.php`) sudah dipindah ke `~/ujian.lama` dan boleh dihapus.
 
 ### 6. Cron (scheduler)
 hPanel → **Advanced → Cron Jobs**: tambah cron **setiap menit** dengan perintah (path PHP sama dengan langkah 4) **(cek)**:
@@ -101,9 +97,9 @@ Urutan yang dijalankan skrip:
 1. Menolak kalau ada perubahan yang belum di-commit.
 2. Menjalankan seluruh test.
 3. Build aset Vite.
-4. **Menolak deploy kalau ada ujian di lobi atau sedang berjalan** (`ikhtibar:check --before-deploy`).
+4. **Menolak deploy kalau ada ujian di lobi atau sedang berjalan** (`ikhtibar:check --before-deploy`, yang hanya memeriksa hal ini).
 5. Mengirim isi commit lewat rsync. `.env`, `storage/`, dan `vendor/` di server tidak disentuh.
-6. Di server: `artisan down` → `composer install --no-dev` → `migrate --force` → `optimize` → `artisan up`.
+6. Di server: `artisan down` → `composer install --no-dev` → `migrate --force` → `optimize` → salin `public/` ke folder web → `artisan up`.
 7. Menjalankan `ikhtibar:check --http`.
 
 Aturan:

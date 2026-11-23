@@ -50,7 +50,7 @@ Target deploy: **Hostinger shared hosting paket Business** (akun yang sama denga
 - Tidak ada Redis. Pakai driver `database` untuk cache, session, dan queue.
 - Aset front-end (Vite) di-build di lokal/CI, lalu `public/build` ikut di-deploy. Jangan berasumsi ada `npm` di server.
 - Cara pasang dan memperbarui: `docs/DEPLOY.md` (`scripts/deploy.sh`, `php artisan ikhtibar:check`).
-- Document root diarahkan ke folder `public/`. Folder subdomain (`public_html/ujian`) adalah symlink ke `~/ikhtibar/public`; kode aplikasi di luar `public_html` (DECISIONS #21, #22).
+- Document root diarahkan ke folder `public/`. Folder subdomain (`public_html/ujian`) berisi salinan `public/` yang diisi skrip deploy; kode aplikasi di `~/ikhtibar`, di luar `public_html` (DECISIONS #21, #22).
 
 ## 4. Desain real-time: polling, bukan push
 
