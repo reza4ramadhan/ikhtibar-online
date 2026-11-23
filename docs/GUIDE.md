@@ -35,7 +35,7 @@ Kenapa halaman ujian tidak memakai Livewire: Livewire butuh koneksi ke server di
 
 ## 3. Batasan hosting (WAJIB dipatuhi)
 
-Target deploy: **Hostinger shared hosting paket Business** (akun yang sama dengan SIMTAD).
+Target deploy: **Hostinger shared hosting paket Business** (akun yang sama dengan SIMTAD), subdomain **`ujian.simtad.or.id`** (lihat `docs/DECISIONS.md` #10).
 
 - **Tidak ada WebSocket masuk.** Jangan pakai Laravel Reverb, Soketi, atau server WebSocket apa pun.
 - **Tidak ada proses yang terus berjalan.** Tidak ada `queue:work` permanen, Supervisor, Horizon, atau Octane.
@@ -45,7 +45,7 @@ Target deploy: **Hostinger shared hosting paket Business** (akun yang sama denga
   - di `routes/console.php`: `Schedule::command('queue:work --stop-when-empty --max-time=50')->everyMinute()->withoutOverlapping();`
 - Tidak ada Redis. Pakai driver `database` untuk cache, session, dan queue.
 - Aset front-end (Vite) di-build di lokal/CI, lalu `public/build` ikut di-deploy. Jangan berasumsi ada `npm` di server.
-- Document root diarahkan ke folder `public/`.
+- Document root diarahkan ke folder `public/`. Folder subdomain (`public_html/ujian`) hanya berisi isi `public/` atau symlink ke sana; kode aplikasi di luar `public_html`.
 
 ## 4. Desain real-time: polling, bukan push
 
@@ -145,5 +145,4 @@ Sebelum dipakai ujian sungguhan: **uji beban** dengan ±40 akun simulasi di host
 
 - Format impor SIATA (perlu dicek apakah SIATA bisa impor Excel).
 - Apakah nilai boleh langsung ditampilkan ke mahasiswa setelah submit (default: tidak; diatur per ujian).
-- Subdomain tujuan deploy.
 - Penyedia LLM untuk impor PDF.

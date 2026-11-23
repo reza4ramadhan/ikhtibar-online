@@ -44,6 +44,10 @@ PDF dikirim langsung ke model (bukan diekstrak teksnya dulu) karena teks Arab se
 **Status:** Diterima
 Deploy ke subdomain di akun yang sama dengan simtad.or.id. Database dan user database terpisah. **Paket berakhir 2026-12-05 — perpanjang sebelum itu.**
 
+### #10 — Subdomain deploy: `ujian.simtad.or.id`
+**Status:** Diterima (2026-11-23)
+Subdomain sudah dibuat di hPanel akun SIMTAD dengan folder bawaan `~/domains/simtad.or.id/public_html/ujian`. Folder itu juga terjangkau lewat `simtad.or.id/ujian/`, jadi **kode Laravel tidak boleh ditaruh di sana**. Kode aplikasi diletakkan di luar `public_html` (usulan: `~/domains/simtad.or.id/ikhtibar/`); folder `public_html/ujian` hanya berisi isi `public/` (path di `index.php` disesuaikan) atau diganti symlink ke `ikhtibar/public`. Uji setelah deploy: `https://ujian.simtad.or.id/.env` dan `https://simtad.or.id/ujian/.env` harus 404/403. SSL subdomain perlu dicek di hPanel.
+
 ---
 
 ## Pertanyaan terbuka
@@ -51,7 +55,7 @@ Deploy ke subdomain di akun yang sama dengan simtad.or.id. Database dan user dat
 - [ ] Format impor SIATA: bisa impor Excel atau tidak?
 - [ ] Konfirmasi #7 (waktu berjalan saat terkunci).
 - [ ] Nilai boleh langsung terlihat oleh mahasiswa setelah submit? (default: tidak)
-- [ ] Subdomain tujuan deploy.
+- [x] Subdomain tujuan deploy → `ujian.simtad.or.id` (#10).
 - [ ] Penyedia LLM untuk impor PDF.
 - [ ] Masa simpan data (jawaban, log) — keputusan lembaga.
 - [ ] Kontak pelaporan celah keamanan (`docs/SECURITY.md` §18).
