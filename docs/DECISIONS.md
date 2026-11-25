@@ -134,6 +134,11 @@ Pengguna meminta opsi menonaktifkan MFA karena memasukkan kode setiap login mere
 - Teknis: panel tetap `isRequired: true`; middleware penegaknya diganti `EnsureMfaWhenRequired` yang melewati akun dengan `mfa_required = false`. Rute di luar tata letak panel (pratinjau, lembar jawaban) memakai middleware yang sama.
 Risiko yang diterima: kata sandi pengajar tanpa MFA yang bocor cukup untuk membuka soal dan mengubah kunci atau nilai ujian yang ia pegang (SECURITY §2 baris 5). Mitigasi: hanya akun tertentu, beralasan, tercatat, dan ditandai "Tidak wajib" di daftar akun serta di `ikhtibar:check`.
 
+### #25 — Tampilan S-01 (masuk ujian) berilustrasi
+**Status:** Diterima (2026-11-25), mengganti tampilan S-01 di canvas
+Gambar acuan dari pengguna, lalu pengguna memilih **desain A ("Enam kotak")** dari pratinjau: ilustrasi tinta, pena bulu, dan kitab di kiri; formulir rata kiri tanpa kartu di kanan; kode ditampilkan dalam enam kotak; lalu bintang delapan dan kutipan "Ujian bukan sekadar mengukur…". Di layar ≤ 900px ilustrasi tidak ditampilkan (dan tidak diunduh).
+Enam kotak hanya tampilan di atas **satu input asli** (`Alpine.data('codeEntry')`), supaya tempel, pembaca layar, dan papan ketik HP tetap bekerja; tanpa JavaScript yang tampil input biasa. Ilustrasi (`public/images/masuk-ilustrasi.webp`) dipotong dari gambar acuan. Tidak ada style inline (CSP). Layar siswa lain tidak berubah.
+
 ---
 
 ## Pertanyaan terbuka

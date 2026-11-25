@@ -13,6 +13,7 @@ it('menampilkan halaman masuk dengan CSP ketat dan header keamanan', function ()
     $this->get('/masuk')
         ->assertOk()
         ->assertSee('Masuk ujian')
+        ->assertSee('Ujian bukan sekadar mengukur apa yang telah kita ketahui')
         ->assertHeader('X-Frame-Options', 'DENY')
         ->assertHeader('X-Content-Type-Options', 'nosniff')
         ->assertHeader('Content-Security-Policy');

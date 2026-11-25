@@ -819,6 +819,42 @@ Alpine.data('deviceWait', () => ({
     },
 }));
 
+/** S-01: tampilkan isi satu input kode sebagai enam kotak. */
+Alpine.data('codeEntry', () => ({
+    init() {
+        const input = this.$root.querySelector('input');
+        const slots = [...this.$root.querySelectorAll('.code-slots span')];
+        const toEnd = () => {
+            const end = input.value.length;
+            if (input.selectionStart === input.selectionEnd && input.selectionStart !== end) {
+                input.setSelectionRange(end, end);
+            }
+        };
+        const paint = () => {
+            // Nilai hanya ditulis ulang kalau perlu, supaya papan ketik Android tidak terganggu.
+            const clean = input.value.replace(/[^a-z0-9]/gi, '').slice(0, slots.length);
+            if (clean !== input.value) {
+                input.value = clean;
+            }
+            slots.forEach((slot, i) => {
+                slot.textContent = clean[i] ?? '';
+                slot.classList.toggle('filled', i < clean.length);
+                slot.classList.toggle('current', i === Math.min(clean.length, slots.length - 1));
+            });
+        };
+
+        // Batas panjang ditegakkan setelah spasi dibuang, jadi tempelan "ABC 234" tetap utuh.
+        input.removeAttribute('maxlength');
+        input.addEventListener('input', paint);
+        // Kursor selalu di akhir karena posisinya tidak terlihat di kotak.
+        ['focus', 'click', 'keyup'].forEach((name) => input.addEventListener(name, toEnd));
+        window.addEventListener('pageshow', paint);
+        this.$root.classList.add('is-ready');
+        paint();
+        toEnd();
+    },
+}));
+
 /** Lembar jawaban siap cetak (G-10). */
 Alpine.data('printPage', () => ({
     print() {
