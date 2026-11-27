@@ -7,7 +7,7 @@
   Semua status dan waktu berasal dari server; browser hanya menampilkan.
 --}}
 @section('body')
-<div x-data="examApp" data-config="{{ json_encode($config) }}">
+<div class="no-copy" x-data="examApp" data-config="{{ json_encode($config) }}">
 
     {{-- S-03 Lobi --}}
     <div class="page" x-show="view === 'lobby'">

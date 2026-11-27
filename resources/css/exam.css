@@ -243,6 +243,10 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .notice .muted { font-size: 13px; }
 
 /* S-04 mengerjakan */
+/* Teks soal tidak bisa diseleksi/disalin; tahan lama di HP tidak memunculkan menu (DECISIONS #29). */
+.no-copy { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.no-copy input, .no-copy textarea { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+.no-copy img { -webkit-user-drag: none; }
 .exam-shell { width: 100%; max-width: 1280px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 24px; }
 .exam-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
 .exam-header .meta-top { font-size: 13px; color: var(--muted); font-weight: 600; }

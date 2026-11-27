@@ -81,6 +81,20 @@ function writeStore(key, value) {
     }
 }
 
+/**
+ * Klik kanan, tahan lama (menu Salin/Telusuri/Google Lens), seleksi, salin/potong/tempel, dan seret
+ * dimatikan di halaman ujian (DECISIONS #29). Kolom isian (alasan "Minta dibuka") dikecualikan.
+ * Pelengkap CSS .no-copy; fitur sistem (Circle to Search, screenshot) tetap di luar jangkauan halaman web.
+ */
+const isEditable = (target) => target instanceof Element && !!target.closest('input, textarea, [contenteditable="true"]');
+function guardContent(root) {
+    ['contextmenu', 'copy', 'cut', 'paste', 'dragstart', 'selectstart'].forEach((name) => {
+        root.addEventListener(name, (event) => {
+            if (!isEditable(event.target)) event.preventDefault();
+        });
+    });
+}
+
 Alpine.data('pickName', () => ({
     query: '',
     selected: '',
@@ -165,6 +179,7 @@ Alpine.data('examApp', () => ({
         this.fullscreenAvailable = fullscreenSupported();
         this.inFullscreen = !!fullscreenElement();
         this.armLockTriggers();
+        guardContent(this.$el);
         this.applyStatus(this.config.status);
     },
 
@@ -721,6 +736,7 @@ Alpine.data('previewApp', () => ({
         let n = 0;
         this.labels = this.items.map((item) => (item.type === 'info' ? 'i' : String(++n)));
         this.$watch('pos', () => this.paintBody());
+        guardContent(this.$el);
     },
 
     get current() {

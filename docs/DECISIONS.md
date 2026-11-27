@@ -158,6 +158,12 @@ Karena identitas siswa memang bergantung pada cookie (`device_token`, SECURITY �
 - Halaman masuk juga menampilkan pesan yang sama sejak awal kalau `navigator.cookieEnabled` bernilai false.
 - Kejadian ini dicatat di log (`exam.entry_without_session_cookie`, level warning, berisi IP dan user agent; tanpa kode ujian).
 
+### #29 — Halaman ujian: klik kanan, tahan lama, seleksi, dan salin dimatikan
+**Status:** Diterima (2026-11-27)
+Atas permintaan pengguna. Di HP, tahan lama pada teks soal memunculkan menu Salin/Bagikan/Telusuri dengan Google, dan pada gambar memunculkan Google Lens. Memilihnya memang memindahkan siswa ke aplikasi lain (ujian terkunci), tetapi lebih baik menunya tidak muncul.
+Di S-04 (dan Pratinjau G-07 supaya tetap persis), pembungkus komponen diberi kelas `.no-copy` (`user-select: none`, `-webkit-touch-callout: none`, gambar tidak bisa diseret), dan `guardContent()` di `resources/js/exam.js` membatalkan `contextmenu`, `copy`, `cut`, `paste`, `dragstart`, `selectstart`. Kolom isian (alasan "Minta dibuka") dikecualikan. Opsi jawaban berupa tombol, jadi menjawab tidak terganggu.
+Tidak bisa dicegah halaman web dan tetap jadi urusan pengawas (SECURITY §2): panel notifikasi Android, Circle to Search/Asisten, screenshot, DevTools di laptop. Saran untuk pengawas: Sematkan aplikasi (App pinning) dan mode Jangan Ganggu di HP siswa.
+
 ---
 
 ## Pertanyaan terbuka

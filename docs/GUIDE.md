@@ -82,6 +82,7 @@ Target deploy: **Hostinger shared hosting paket Business** (akun yang sama denga
 - `pagehide`
 - Saat terkunci: tampilkan layar penuh "Ujian terkunci, tunggu pengawas", sembunyikan soal, hentikan input.
 - Catat alasan dan metadata ringan (user agent, waktu klien) di payload.
+- Klik kanan, tahan lama, seleksi teks, salin/tempel, dan seret gambar dimatikan di halaman ujian, kecuali di kolom isian (DECISIONS #29).
 
 Keterbatasan yang sudah diterima (tidak perlu dikejar): HP kedua, screenshot, split-screen di sebagian Android.
 
