@@ -145,6 +145,11 @@ Atas permintaan pengguna, klik nama siswa di Monitoring/Lobi (G-08) menampilkan 
 Prototype tidak punya frame untuk panel ini, jadi tampilannya memakai komponen G-09 yang ada.
 Konsekuensi: setiap klik nama adalah request Livewire, jadi batas G-08 dinaikkan dari 30 ke **60/menit** per user (SECURITY §9); polling sendiri 12/menit. G-09 tetap 30/menit.
 
+### #27 — Build aset menarget browser lama (Chrome 87 / Safari 14)
+**Status:** Diterima (2026-11-27)
+Seorang siswa melihat halaman ujian dua kolom di HP: kolom soal selebar satu huruf dan navigasi soal menutupinya. Penyebabnya, Vite 8 secara default menulis CSS untuk browser modern (Chrome 111+), sehingga `@media (max-width: 900px)` menjadi `@media (width<=900px)`. Browser sebelum Chrome 104 (termasuk WebView dan Samsung Internet lama) mengabaikan seluruh blok itu dan memakai tata letak laptop.
+`vite.config.js` kini menetapkan `build.target`/`build.cssTarget` ke Chrome 87, Edge 88, Firefox 78, Safari 14 (ES2020). CSS ditulis ulang ke `min-width`/`max-width` dan diberi fallback. Konsekuensi: CSS panel guru naik dari ±75 kB menjadi ±85 kB (gzip); CSS halaman siswa praktis tidak berubah.
+
 ---
 
 ## Pertanyaan terbuka

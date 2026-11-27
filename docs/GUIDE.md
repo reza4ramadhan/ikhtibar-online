@@ -96,7 +96,7 @@ Terpasang (Fase 2): pemicu di `resources/js/exam.js` (`armLockTriggers`), endpoi
 - Teks Arab: arah teks ditentukan per baris dari huruf pertama (setara `dir="auto"`, tapi ditulis eksplisit) dan baris RTL memakai Amiri. Jangan memakai selector CSS `:dir()`: minifier Vite mengubahnya menjadi `:lang()` sehingga tidak cocok di halaman `lang="id"`.
 - "Tutup soal yang sudah dijawab" (`lock_answered_questions`) ditegakkan di server: saat siswa menyimpan jawaban soal lain, semua jawaban lain ditutup (`answers.closed_at`); mengubah jawaban yang tertutup ditolak 409 (menandai ragu-ragu tetap boleh). Dalam satu kiriman antrean offline, soal yang terakhir diubah tetap terbuka.
 - Memuat ulang halaman saat mengerjakan memicu `pagehide`, jadi ujian terkunci dan pengawas perlu membuka kuncinya (sesuai §6). Setelah dibuka, soal dan jawaban dimuat lagi dari server.
-- Tampilan mobile-first.
+- Tampilan mobile-first. HP siswa bisa memakai browser lama, jadi build aset menarget Chrome 87/Safari 14 (DECISIONS #27); jangan menaikkan `build.target`/`cssTarget` di `vite.config.js`.
 
 ## 8. Penilaian
 
