@@ -164,6 +164,14 @@ Atas permintaan pengguna. Di HP, tahan lama pada teks soal memunculkan menu Sali
 Di S-04 (dan Pratinjau G-07 supaya tetap persis), pembungkus komponen diberi kelas `.no-copy` (`user-select: none`, `-webkit-touch-callout: none`, gambar tidak bisa diseret), dan `guardContent()` di `resources/js/exam.js` membatalkan `contextmenu`, `copy`, `cut`, `paste`, `dragstart`, `selectstart`. Kolom isian (alasan "Minta dibuka") dikecualikan. Opsi jawaban berupa tombol, jadi menjawab tidak terganggu.
 Tidak bisa dicegah halaman web dan tetap jadi urusan pengawas (SECURITY §2): panel notifikasi Android, Circle to Search/Asisten, screenshot, DevTools di laptop. Saran untuk pengawas: Sematkan aplikasi (App pinning) dan mode Jangan Ganggu di HP siswa.
 
+### #30 — G-08 di HP: daftar "Perlu tindakan" dengan alasan kunci
+**Status:** Diterima (2026-11-27)
+Atas permintaan pengguna, Monitoring di layar < 768px dioptimalkan untuk pengawas yang memegang HP. Desktop tidak berubah (tabel yang sama di 768px ke atas).
+- Tabel diganti daftar khusus HP (`resources/views/filament/exams/partials/monitor-mobile.blade.php`). Di atas: **Perlu tindakan**, satu kartu per siswa terkunci/minta pindah perangkat, berisi jenis kejadian ("keluar karena: keluar layar penuh"), pesan siswa dari S-05 (atau "Siswa belum menulis alasan"), sisa waktu, progres, jumlah kunci, dan tombol **Buka kunci** besar + "+5" (atau Izinkan/Tolak). Di bawah: siswa lain, ketuk untuk panel detail (+10 menit, Paksa kumpul, Reset sesi, log).
+- Jenis kejadian dan pesan diambil dari `lock_events` yang belum dibuka (satu query tambahan untuk sesi terkunci saja).
+- Kartu statistik di HP dibuat 2×2 mendatar (label kiri, angka kanan), karena empat sejajar terlalu sempit untuk label seperti "Mengerjakan" di HP 360px. Tombol ✕ panel detail di HP menggulir kembali ke daftar.
+- Aturan tampil daftar HP ditulis di dalam media query karena aturan tema berada di luar `@layer` dan mengalahkan `md:hidden`.
+
 ---
 
 ## Pertanyaan terbuka

@@ -242,3 +242,20 @@ it('aksi dari panel detail G-08 berlaku untuk sesi yang dipilih', function () {
     expect($this->session->status)->toBe(SessionStatus::Active)
         ->and($this->session->extra_minutes)->toBe(5);
 });
+
+it('G-08 di HP: kartu "Perlu tindakan" menampilkan jenis kejadian, pesan siswa, dan tombol Buka kunci', function () {
+    $this->integrity->lock($this->session, LockReason::FullscreenExit);
+    $this->integrity->submitNote($this->session->fresh(), 'HP saya tertekan tombol kembali');
+    $this->actingAs($this->guru);
+
+    Livewire::test(MonitorExam::class, ['record' => $this->exam->getRouteKey()])
+        ->assertSeeHtml('class="md:hidden ik-mlist"')
+        ->assertSee('Perlu tindakan (1)')
+        ->assertSee('keluar layar penuh')
+        ->assertSee('HP saya tertekan tombol kembali')
+        ->assertSeeHtml('wire:key="m-act-'.$this->session->id.'"')
+        ->callAction('unlock', arguments: ['session' => $this->session->id])
+        ->assertDontSee('Perlu tindakan (1)');
+
+    expect($this->session->fresh()->status)->toBe(SessionStatus::Active);
+});

@@ -19,10 +19,10 @@
 
         <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] items-start">
             <div class="flex flex-col gap-6 min-w-0">
-                <div class="grid grid-cols-2 gap-6 md:grid-cols-4">
+                <div class="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-6">
                     @foreach ($stats as $label => $value)
-                        <div class="ik-card">
-                            <div class="text-[15px] ik-muted">{{ $label }}</div>
+                        <div class="ik-card ik-stat">
+                            <div class="text-[15px] ik-muted ik-stat-label">{{ $label }}</div>
                             <div @class([
                                 'ik-stat-value',
                                 'ik-stat-sage' => in_array($label, ['Mengerjakan', 'Di lobi'], true),
@@ -39,6 +39,9 @@
                             <span class="ik-alert-chip" role="status">🔔 {{ $needsAction }} perlu tindakan</span>
                         @endif
                     </div>
+                    {{-- HP (< 768px): daftar khusus; tabel di bawah hanya untuk md ke atas. --}}
+                    @include('filament.exams.partials.monitor-mobile')
+                    <div class="hidden md:flex md:flex-col md:gap-4">
                     @unless ($isLobby)
                         <div class="text-[13px] ik-muted">Baris yang perlu tindakan selalu di atas. Klik nama untuk melihat detail di panel kanan. Menu ⋯: +10 menit, Paksa kumpul, Reset sesi, Detail.</div>
                     @endunless
@@ -115,6 +118,7 @@
                             </tbody>
                         </table>
                     </div>
+                    </div>
                 </div>
             </div>
 
@@ -138,7 +142,8 @@
                             <div class="ik-eyebrow">Detail siswa · No. {{ $ds->student->roll_number }}</div>
                             <h2 class="ik-detail-name">{{ $ds->student->name }}</h2>
                         </div>
-                        <button type="button" class="ik-btn ik-detail-close" wire:click="closeDetail" aria-label="Tutup detail">✕</button>
+                        <button type="button" class="ik-btn ik-detail-close" wire:click="closeDetail" aria-label="Tutup detail"
+                            x-on:click="if (window.innerWidth < 768) document.querySelector('.ik-mlist')?.scrollIntoView({ behavior: 'smooth', block: 'start' })">✕</button>
                     </div>
 
                     <div class="flex items-center justify-between gap-3 flex-wrap">

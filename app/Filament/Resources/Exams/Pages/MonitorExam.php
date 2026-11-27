@@ -12,6 +12,7 @@ use App\Filament\Resources\Exams\ExamResource;
 use App\Models\DeviceRequest;
 use App\Models\Exam;
 use App\Models\ExamSession;
+use App\Models\LockEvent;
 use App\Models\Student;
 use App\Services\ExamLifecycle;
 use App\Services\IntegrityService;
@@ -289,13 +290,20 @@ class MonitorExam extends Page
         $pending = DeviceRequest::query()->where('status', DeviceRequestStatus::Pending)
             ->whereIn('exam_session_id', $sessions->pluck('id'))->get()->keyBy('exam_session_id');
 
+        // Kunci yang masih aktif: jenis kejadian dan pesan siswa (S-05), untuk daftar HP.
+        $openLocks = LockEvent::query()
+            ->whereIn('exam_session_id', $sessions->where('status', SessionStatus::Locked)->pluck('id'))
+            ->whereNull('unlocked_at')->latest('id')
+            ->get(['id', 'exam_session_id', 'reason', 'student_note'])
+            ->unique('exam_session_id')->keyBy('exam_session_id');
+
         $students = Student::query()
             ->where('cohort_id', $exam->cohort_id)
             ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $sessions->keys()))
             ->orderBy('roll_number')
             ->get(['id', 'roll_number', 'name']);
 
-        $rows = $students->map(function (Student $st) use ($sessions, $pending, $now, $exam) {
+        $rows = $students->map(function (Student $st) use ($sessions, $pending, $openLocks, $now, $exam) {
             /** @var ExamSession|null $s */
             $s = $sessions->get($st->id);
             $status = $s?->status;
@@ -315,6 +323,8 @@ class MonitorExam extends Page
                 },
                 'needs_action' => $status === SessionStatus::Locked || $request !== null,
                 'locked' => $status === SessionStatus::Locked,
+                'lock_reason' => $s ? $openLocks->get($s->id)?->reason->label() : null,
+                'lock_note' => $s ? $openLocks->get($s->id)?->student_note : null,
                 'answered' => $s?->answered_count,
                 'lock_count' => $s?->lock_count ?? 0,
                 'joined_at' => $s?->joined_at?->setTimezone(config('app.display_timezone'))->format('H.i'),

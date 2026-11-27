@@ -976,3 +976,64 @@ select.fi-select-input {
     }
 }
 
+/* ---------- G-08 di HP (< 768px): daftar "Perlu tindakan" + siswa lain ---------- */
+/* Hanya < 768px; aturan tema ada di luar @layer, jadi md:hidden Tailwind tidak cukup. */
+.ik-mlist { display: none; }
+@media (max-width: 767px) {
+    .ik-mlist { display: flex; flex-direction: column; gap: 12px; }
+}
+.ik-mlist-heading { margin-top: 4px; }
+.ik-mlist-heading-alert { color: var(--ik-tomato-deep); }
+.ik-mcard {
+    display: flex; flex-direction: column; gap: 10px;
+    padding: 16px; border-radius: 18px;
+    background: var(--ik-surface); box-shadow: var(--ik-raised-sm);
+}
+.ik-mcard-alert { box-shadow: var(--ik-raised-sm), inset 4px 0 0 var(--ik-tomato); }
+.ik-mcard-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.ik-mcard-name { display: flex; flex-direction: column; gap: 2px; font-size: 16px; min-width: 0; }
+.ik-mcard-name .ik-muted { font-size: 12px; font-weight: 600; }
+.ik-mcard-reason { font-size: 14px; }
+.ik-mcard-note {
+    margin: 0; padding: 10px 12px; border-radius: 12px;
+    background: var(--ik-sunken); box-shadow: var(--ik-inset);
+    font-size: 14px; line-height: 20px; overflow-wrap: anywhere;
+}
+.ik-mcard-note-empty { font-size: 13px; color: var(--ik-muted); font-style: italic; }
+.ik-mcard-meta { font-size: 13px; color: var(--ik-muted); }
+.ik-mcard-actions { display: flex; gap: 10px; }
+.ik-mcard-actions > .fi-btn,
+.ik-mcard-actions > * { min-height: 44px; }
+.ik-mcard-actions > .fi-btn:first-child { flex: 1; font-size: 15px; }
+.ik-mrows { display: flex; flex-direction: column; }
+.ik-mrow { border-top: 1px solid var(--ik-line); border-radius: 12px; }
+.ik-mrow:first-child { border-top: 0; }
+.ik-mrow-btn {
+    width: 100%; display: flex; align-items: center; gap: 10px;
+    padding: 12px 4px; background: none; border: 0; text-align: start; color: inherit;
+}
+button.ik-mrow-btn { cursor: pointer; }
+.ik-mrow-no { width: 22px; flex: none; color: var(--ik-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.ik-mrow-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ik-mrow-main strong { overflow-wrap: anywhere; }
+.ik-mrow-sub { font-size: 12px; color: var(--ik-muted); }
+.ik-mrow-chev { color: var(--ik-muted); font-size: 20px; line-height: 1; }
+.ik-mrow.ik-row-selected { background: var(--ik-sage-soft); }
+/* HP: 2×2 kartu mendatar (label kiri, angka kanan) supaya label panjang tidak keluar kotak. */
+@media (max-width: 767px) {
+    .ik-stat {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 12px 14px;
+        border-radius: 16px;
+    }
+    .ik-stat .ik-stat-label {
+        min-width: 0;
+        font-size: 13px;
+        line-height: 16px;
+        overflow-wrap: anywhere;
+    }
+    .ik-stat .ik-stat-value { font-size: 24px; flex: none; }
+}
