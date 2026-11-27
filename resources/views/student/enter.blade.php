@@ -25,6 +25,13 @@
                 </div>
             </div>
             @error('code')<p id="code-error" class="error" role="alert">{{ $message }}</p>@enderror
+            {{-- Browser tidak menyimpan cookie (DECISIONS #28). Dari server (?cek=cookie) atau dari navigator.cookieEnabled. --}}
+            <div class="notice-cookie" role="alert" data-cookie-warning @unless (request('cek') === 'cookie') hidden @endunless>
+                <strong>Browser ini tidak menyimpan cookie, jadi belum bisa masuk ujian.</strong>
+                Coba tekan <em>Masuk</em> sekali lagi. Kalau pesan ini muncul lagi, buka alamat ujian di Google Chrome atau
+                Samsung Internet (bukan mode penghemat data atau aplikasi lain), atau izinkan cookie untuk situs ini.
+                Beri tahu pengawas kalau masih belum bisa.
+            </div>
             <button type="submit" class="btn btn-sage btn-block">Masuk</button>
         </form>
         <div class="entry-rule" aria-hidden="true">

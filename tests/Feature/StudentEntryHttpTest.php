@@ -123,3 +123,26 @@ it('melanjutkan sesi yang sudah ada kalau perangkat yang sama memasukkan kode la
     asDevice($session, $token)->post('/masuk', ['code' => $exam->access_token])
         ->assertRedirect(route('student.exam', $session));
 });
+
+it('browser yang tidak mengirim cookie sesi diberi tahu dengan jelas, bukan kembali ke halaman kosong (DECISIONS #28)', function () {
+    $exam = Exam::factory()->ready()->create();
+
+    // Token formulir dari halaman yang dibuka, tetapi sesinya tidak ikut terkirim (sesi baru, token lain).
+    $this->withSession(['_token' => 'token-sesi-baru'])
+        ->post('/masuk', ['_token' => 'token-dari-halaman', 'code' => $exam->access_token])
+        ->assertRedirect(route('student.enter', ['cek' => 'cookie']))
+        ->assertSessionMissing('student_entry_exam_id');
+
+    $this->get(route('student.enter', ['cek' => 'cookie']))
+        ->assertOk()
+        ->assertSee('Browser ini tidak menyimpan cookie');
+    expect($this->get('/masuk')->getContent())->toMatch('/data-cookie-warning\s+hidden/');
+});
+
+it('token formulir yang cocok dengan sesi lanjut ke daftar nama', function () {
+    $exam = Exam::factory()->ready()->create();
+
+    $this->withSession(['_token' => 'token-sama'])
+        ->post('/masuk', ['_token' => 'token-sama', 'code' => $exam->access_token])
+        ->assertRedirect(route('student.names'));
+});

@@ -150,6 +150,14 @@ Konsekuensi: setiap klik nama adalah request Livewire, jadi batas G-08 dinaikkan
 Seorang siswa melihat halaman ujian dua kolom di HP: kolom soal selebar satu huruf dan navigasi soal menutupinya. Penyebabnya, Vite 8 secara default menulis CSS untuk browser modern (Chrome 111+), sehingga `@media (max-width: 900px)` menjadi `@media (width<=900px)`. Browser sebelum Chrome 104 (termasuk WebView dan Samsung Internet lama) mengabaikan seluruh blok itu dan memakai tata letak laptop.
 `vite.config.js` kini menetapkan `build.target`/`build.cssTarget` ke Chrome 87, Edge 88, Firefox 78, Safari 14 (ES2020). CSS ditulis ulang ke `min-width`/`max-width` dan diberi fallback. Konsekuensi: CSS panel guru naik dari ±75 kB menjadi ±85 kB (gzip); CSS halaman siswa praktis tidak berubah.
 
+### #28 — S-01: beri tahu siswa kalau browser tidak menyimpan cookie
+**Status:** Diterima (2026-11-27)
+Pada ujian 2026-11-27 beberapa siswa memasukkan kode yang benar, lalu kembali ke halaman masuk dengan kode kosong dan tanpa pesan. Data sesi di server menunjukkan browser mereka tidak pernah mengirim balik cookie sesi: setiap request menjadi sesi baru. Laravel 13 tetap menerima formulir itu (CSRF lolos lewat `Sec-Fetch-Site: same-origin`), tetapi ujian yang dicatat di sesi dan pesan errornya hilang di request berikutnya. Penyebab di perangkat (pengaturan cookie, browser turunan Chrome, penghemat data) tidak terlihat dari server.
+Karena identitas siswa memang bergantung pada cookie (`device_token`, SECURITY §5), alurnya tidak diubah menjadi tanpa cookie. Yang ditambahkan:
+- `POST /masuk` dengan token formulir yang tidak cocok dengan sesi dialihkan ke `/masuk?cek=cookie`. Pesannya dibawa lewat URL karena pesan di sesi tidak akan sampai. Halaman yang dibiarkan terbuka melewati masa sesi juga kena, dan cukup menekan Masuk sekali lagi.
+- Halaman masuk juga menampilkan pesan yang sama sejak awal kalau `navigator.cookieEnabled` bernilai false.
+- Kejadian ini dicatat di log (`exam.entry_without_session_cookie`, level warning, berisi IP dan user agent; tanpa kode ujian).
+
 ---
 
 ## Pertanyaan terbuka

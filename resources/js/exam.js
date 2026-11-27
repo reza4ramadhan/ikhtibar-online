@@ -850,6 +850,11 @@ Alpine.data('codeEntry', () => ({
         ['focus', 'click', 'keyup'].forEach((name) => input.addEventListener(name, toEnd));
         window.addEventListener('pageshow', paint);
         this.$root.classList.add('is-ready');
+        // Cookie diblokir: kode akan "hilang" setelah dikirim (DECISIONS #28), jadi beri tahu sejak awal.
+        if (!navigator.cookieEnabled) {
+            const warning = document.querySelector('[data-cookie-warning]');
+            if (warning) warning.hidden = false;
+        }
         paint();
         toEnd();
     },

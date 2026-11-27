@@ -172,6 +172,13 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .entry h1 + p { margin-top: 8px; }
 .entry-label { margin: 26px 0 10px; font-size: 15px; font-weight: 700; }
 .entry .error { margin-top: 12px; line-height: 20px; }
+.notice-cookie {
+    margin-top: 16px; padding: 14px 16px; border-radius: var(--radius-sm);
+    background: var(--surface-sunken); box-shadow: var(--neu-inset);
+    color: var(--ink); font-size: 14px; line-height: 21px;
+}
+.notice-cookie strong { display: block; color: var(--tomato-deep); margin-bottom: 4px; }
+.notice-cookie[hidden] { display: none; }
 .entry .btn-sage { margin-top: 20px; min-height: 60px; font-size: 18px; border-radius: 14px; }
 
 .code-entry { position: relative; }
