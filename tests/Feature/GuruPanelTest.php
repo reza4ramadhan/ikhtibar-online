@@ -108,3 +108,21 @@ it('membatasi percobaan login guru (SECURITY §9)', function () {
         ->assertNotified();
     expect(auth()->check())->toBeFalse();
 });
+
+it('menduplikat ujian yang sudah ditutup dari tabel Ujian (kolom "Sudah kumpul" tidak ikut tersalin)', function () {
+    $exam = Exam::factory()->ready()->create(['created_by' => $this->guru->id]);
+    Question::factory()->mcq()->create(['exam_id' => $exam->id]);
+    [$session] = startedSession($exam);
+    app(ExamLifecycle::class)->forceSubmit($session->setRelation('exam', $exam->fresh()));
+    app(ExamLifecycle::class)->close($exam->fresh());
+
+    $this->actingAs($this->guru);
+    Livewire::test(ListExams::class)
+        ->callTableAction('duplicate', $exam)
+        ->assertHasNoErrors();
+
+    $copy = Exam::query()->whereKeyNot($exam->id)->latest('id')->firstOrFail();
+    expect($copy->status)->toBe(ExamStatus::Draft)
+        ->and($copy->questions()->count())->toBe(1)
+        ->and($exam->fresh()->status)->toBe(ExamStatus::Closed);
+});
