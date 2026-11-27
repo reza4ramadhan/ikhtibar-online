@@ -127,7 +127,7 @@ Di luar cakupan (sudah diterima): HP kedua, screenshot, kamera, split-screen And
 | Alasan "Minta dibuka" (S-05) | 10/menit | sesi |
 | Polling "Menunggu izin pengawas" | 40/menit | session browser |
 | Heartbeat | (digabung dengan simpan jawaban: request simpan kosong tiap 25 detik) | sesi |
-| Monitoring pengawas (G-08, G-09) | 30/menit | user + halaman (`App\Filament\Concerns\ThrottlesMonitoring`, dipasang di komponen karena polling Livewire memakai `/livewire/update` bersama) |
+| Monitoring pengawas (G-08, G-09) | G-08: 60/menit (polling + klik nama untuk panel detail, DECISIONS #26); G-09: 30/menit | user + halaman (`App\Filament\Concerns\ThrottlesMonitoring`, dipasang di komponen karena polling Livewire memakai `/livewire/update` bersama) |
 | Upload PDF impor AI | 10/jam | user |
 | Reset password | 3/jam | user |
 

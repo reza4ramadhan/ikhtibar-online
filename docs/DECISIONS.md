@@ -139,6 +139,12 @@ Risiko yang diterima: kata sandi pengajar tanpa MFA yang bocor cukup untuk membu
 Gambar acuan dari pengguna, lalu pengguna memilih **desain A ("Enam kotak")** dari pratinjau: ilustrasi tinta, pena bulu, dan kitab di kiri; formulir rata kiri tanpa kartu di kanan; kode ditampilkan dalam enam kotak; lalu bintang delapan dan kutipan "Ujian bukan sekadar mengukur…". Di layar ≤ 900px ilustrasi tidak ditampilkan (dan tidak diunduh).
 Enam kotak hanya tampilan di atas **satu input asli** (`Alpine.data('codeEntry')`), supaya tempel, pembaca layar, dan papan ketik HP tetap bekerja; tanpa JavaScript yang tampil input biasa. Ilustrasi (`public/images/masuk-ilustrasi.webp`) dipotong dari gambar acuan. Tidak ada style inline (CSP). Layar siswa lain tidak berubah.
 
+### #26 — G-08: detail siswa di panel kanan, tanpa pindah halaman
+**Status:** Diterima (2026-11-27)
+Atas permintaan pengguna, klik nama siswa di Monitoring/Lobi (G-08) menampilkan detailnya di kolom kanan, di bawah kartu kode ujian: status, progres, sisa waktu, aksi (Buka kunci, +5/+10 menit, Paksa kumpul, Reset sesi), dan log kejadian G-09. Pengawas tetap melihat seluruh daftar, dan panel ikut diperbarui oleh polling 5 detik. Kolom kanan menempel (sticky) saat daftar digulir; di layar sempit panel berada di bawah tabel dan halaman digulir ke sana. Menu ⋯ → Detail membuka panel yang sama; halaman G-09 penuh tetap ada lewat tautan "Buka di halaman penuh". Sesi yang dipilih tersimpan di URL (`?siswa=`) dan selalu dicari lewat ujian itu (cegah IDOR).
+Prototype tidak punya frame untuk panel ini, jadi tampilannya memakai komponen G-09 yang ada.
+Konsekuensi: setiap klik nama adalah request Livewire, jadi batas G-08 dinaikkan dari 30 ke **60/menit** per user (SECURITY §9); polling sendiri 12/menit. G-09 tetap 30/menit.
+
 ---
 
 ## Pertanyaan terbuka

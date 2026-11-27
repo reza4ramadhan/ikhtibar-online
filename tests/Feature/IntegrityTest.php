@@ -197,13 +197,48 @@ it('membuka kunci setelah deadline tidak menghidupkan sesi; langsung dikumpulkan
     expect($this->session->fresh()->status)->toBe(SessionStatus::Expired);
 });
 
-it('nama siswa di G-08 menjadi tautan ke Detail; nama tanpa sesi tidak', function () {
+it('klik nama siswa di G-08 menampilkan detailnya di panel kanan tanpa pindah halaman', function () {
     Student::factory()->create(['cohort_id' => $this->exam->cohort_id, 'name' => 'Belum Datang']);
+    $this->integrity->lock($this->session, LockReason::TabHidden);
     $this->actingAs($this->guru);
-    $url = ExamResource::getUrl('student', ['record' => $this->exam, 'session' => $this->session->id]);
 
     Livewire::test(MonitorExam::class, ['record' => $this->exam->getRouteKey()])
-        ->assertSeeHtml('<a href="'.e($url).'" class="ik-name-link"')
-        ->assertSee('Belum Datang')
-        ->assertDontSeeHtml('title="Lihat detail Belum Datang"');
+        ->assertSeeHtml('wire:click="selectSession('.$this->session->id.')"')
+        ->assertDontSeeHtml('title="Lihat detail Belum Datang"')
+        ->assertDontSee('Log kejadian')
+        ->call('selectSession', $this->session->id)
+        ->assertNoRedirect()
+        ->assertSet('selectedSession', $this->session->id)
+        ->assertSee('Detail siswa')
+        ->assertSee('Log kejadian')
+        ->assertSee('Terkunci — tab tersembunyi')
+        ->call('closeDetail')
+        ->assertDontSee('Log kejadian');
+});
+
+it('panel detail G-08 tidak menampilkan sesi dari ujian lain (IDOR)', function () {
+    $other = Exam::factory()->ready()->create(['created_by' => $this->guru->id]);
+    $s = Student::factory()->create(['cohort_id' => $other->cohort_id, 'name' => 'Orang Lain']);
+    [$foreign] = app(ExamLifecycle::class)->join($other, $s);
+    $this->actingAs($this->guru);
+
+    Livewire::test(MonitorExam::class, ['record' => $this->exam->getRouteKey()])
+        ->call('selectSession', $foreign->id)
+        ->assertDontSee('Orang Lain')
+        ->assertDontSee('Log kejadian')
+        ->assertSet('selectedSession', null);
+});
+
+it('aksi dari panel detail G-08 berlaku untuk sesi yang dipilih', function () {
+    $this->integrity->lock($this->session, LockReason::TabHidden);
+    $this->actingAs($this->guru);
+
+    Livewire::test(MonitorExam::class, ['record' => $this->exam->getRouteKey()])
+        ->call('selectSession', $this->session->id)
+        ->callAction('unlock', arguments: ['session' => $this->session->id])
+        ->callAction('addFive', arguments: ['session' => $this->session->id]);
+
+    $this->session->refresh();
+    expect($this->session->status)->toBe(SessionStatus::Active)
+        ->and($this->session->extra_minutes)->toBe(5);
 });

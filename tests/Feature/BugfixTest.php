@@ -50,12 +50,12 @@ it('kesalahan simpan ditampilkan di halaman dalam Bahasa Indonesia, lengkap deng
         ->assertSee('Belum bisa disimpan');
 });
 
-it('halaman monitoring dibatasi 30 request per menit per guru (SECURITY §9)', function () {
+it('halaman monitoring dibatasi 60 request per menit per guru (SECURITY §9, DECISIONS #26)', function () {
     $exam = Exam::factory()->ready()->create(['created_by' => $this->guru->id]);
     $page = Livewire::test(MonitorExam::class, ['record' => $exam->getRouteKey()]);
 
-    foreach (range(1, 30) as $i) {
+    foreach (range(1, 60) as $i) {
         $page->call('$refresh')->assertOk();
     }
-    $page->call('$refresh')->assertStatus(429); // ke-31 dalam satu menit
+    $page->call('$refresh')->assertStatus(429); // ke-61 dalam satu menit
 });

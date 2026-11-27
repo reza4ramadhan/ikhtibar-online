@@ -14,7 +14,13 @@ trait ThrottlesMonitoring
     public function hydrateThrottlesMonitoring(): void
     {
         $key = 'monitor:'.auth()->id().':'.static::class;
-        abort_if(RateLimiter::tooManyAttempts($key, 30), 429, 'Terlalu banyak permintaan. Tunggu sebentar.');
+        abort_if(RateLimiter::tooManyAttempts($key, $this->monitoringRateLimit()), 429, 'Terlalu banyak permintaan. Tunggu sebentar.');
         RateLimiter::hit($key, 60);
+    }
+
+    /** Request per menit per user per halaman. */
+    protected function monitoringRateLimit(): int
+    {
+        return 30;
     }
 }
