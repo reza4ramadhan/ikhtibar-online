@@ -172,6 +172,10 @@ Atas permintaan pengguna, Monitoring di layar < 768px dioptimalkan untuk pengawa
 - Kartu statistik di HP dibuat 2×2 mendatar (label kiri, angka kanan), karena empat sejajar terlalu sempit untuk label seperti "Mengerjakan" di HP 360px. Tombol ✕ panel detail di HP menggulir kembali ke daftar.
 - Aturan tampil daftar HP ditulis di dalam media query karena aturan tema berada di luar `@layer` dan mengalahkan `md:hidden`.
 
+### #31 — G-02: klik baris ujian mengikuti statusnya
+**Status:** Diterima (2026-11-27)
+Atas permintaan pengguna. Sebelumnya klik baris di tabel Ujian selalu membuka editor. Kini: **Draf** → editor (1. Info), **Siap/Dibuka** → Lobi/Monitoring (G-08), **Ditutup/Diarsipkan** → Hasil (G-10). Tujuannya sama dengan tombol utama di kolom Aksi. Kalau pengguna tidak berhak atas halaman tujuan (mis. pengawas yang bukan pembuat pada draf), klik jatuh ke editor bila boleh mengedit, atau baris tidak bisa diklik. Logika di `ExamsTable::recordUrl()`.
+
 ---
 
 ## Pertanyaan terbuka

@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Exams\Tables;
 use App\Enums\ExamStatus;
 use App\Enums\SessionStatus;
 use App\Filament\Resources\Exams\ExamActions;
+use App\Filament\Resources\Exams\ExamResource;
 use App\Models\Exam;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
@@ -16,6 +17,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Gate;
 
 /** G-02 Daftar ujian. */
 class ExamsTable
@@ -73,6 +75,9 @@ class ExamsTable
             // Tombol per status persis prototype: Dibuka → Monitor + ⋯, Ditutup → Hasil + ⋯,
             // Siap → Edit + Lobi, Draf → Edit + ⋯. Menu ⋯: Edit, Monitor, Hasil, Duplikat, Arsipkan.
             // Kolom aksi berlabel; di layar < 768px baris tampil sebagai kartu (data-label, theme.css).
+            // Klik baris mengikuti status: Draf → editor, Siap/Dibuka → Lobi/Monitor, Ditutup/Arsip → Hasil.
+            // Kalau pengguna tidak berhak atas tujuan itu (mis. bukan pengawas), jatuh ke editor.
+            ->recordUrl(fn (Exam $record) => self::recordUrl($record))
             ->recordActionsColumnLabel('Aksi')
             ->recordActions([
                 EditAction::make('editInline')->label('Edit')->button()->color('gray')->icon(null)
@@ -91,5 +96,20 @@ class ExamsTable
                 ])->color('gray')->tooltip('Menu lain')
                     ->hidden(fn (Exam $record) => $record->status === ExamStatus::Ready),
             ]);
+    }
+
+    public static function recordUrl(Exam $record): ?string
+    {
+        $page = match ($record->status) {
+            ExamStatus::Ready, ExamStatus::Open => Gate::allows('supervise', $record) ? 'monitor' : null,
+            ExamStatus::Closed, ExamStatus::Archived => Gate::allows('view', $record) ? 'results' : null,
+            default => null,
+        };
+
+        if ($page === null) {
+            return Gate::allows('update', $record) ? ExamResource::getUrl('edit', ['record' => $record]) : null;
+        }
+
+        return ExamResource::getUrl($page, ['record' => $record]);
     }
 }

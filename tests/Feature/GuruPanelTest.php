@@ -6,6 +6,7 @@ use App\Filament\Pages\Auth\Login;
 use App\Filament\Resources\Exams\ExamResource;
 use App\Filament\Resources\Exams\Pages\ListExams;
 use App\Filament\Resources\Exams\Pages\MonitorExam;
+use App\Filament\Resources\Exams\Tables\ExamsTable;
 use App\Filament\Resources\Users\UserResource;
 use App\Models\Exam;
 use App\Models\Question;
@@ -138,4 +139,28 @@ it('tabel Ujian punya kolom Aksi dan label sel untuk tampilan kartu di HP', func
 
     // Tombol × drawer sidebar ada di kerangka panel (render hook).
     $this->get(ExamResource::getUrl('index'))->assertOk()->assertSee('Tutup menu');
+});
+
+it('klik baris di tabel Ujian mengikuti status: draf → editor, siap/dibuka → monitor, ditutup → hasil', function () {
+    $mine = ['created_by' => $this->guru->id];
+    $draft = Exam::factory()->create($mine);
+    $ready = Exam::factory()->ready()->create($mine);
+    $open = Exam::factory()->open()->create($mine);
+    $closed = Exam::factory()->create([...$mine, 'status' => ExamStatus::Closed]);
+    $archived = Exam::factory()->create([...$mine, 'status' => ExamStatus::Archived]);
+
+    $this->actingAs($this->guru);
+    expect(ExamsTable::recordUrl($draft))->toBe(ExamResource::getUrl('edit', ['record' => $draft]))
+        ->and(ExamsTable::recordUrl($ready))->toBe(ExamResource::getUrl('monitor', ['record' => $ready]))
+        ->and(ExamsTable::recordUrl($open))->toBe(ExamResource::getUrl('monitor', ['record' => $open]))
+        ->and(ExamsTable::recordUrl($closed))->toBe(ExamResource::getUrl('results', ['record' => $closed]))
+        ->and(ExamsTable::recordUrl($archived))->toBe(ExamResource::getUrl('results', ['record' => $archived]));
+
+    // Pengawas yang bukan pembuat tidak boleh mengedit draf: baris draf tidak bisa diklik.
+    $supervised = Exam::factory()->create();
+    $supervised->supervisors()->attach($this->guru);
+    expect(ExamsTable::recordUrl($supervised))->toBeNull();
+
+    Livewire::test(ListExams::class)
+        ->assertSeeHtml('href="'.ExamResource::getUrl('results', ['record' => $closed]).'"');
 });
