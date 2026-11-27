@@ -40,7 +40,7 @@
                         @endif
                     </div>
                     @unless ($isLobby)
-                        <div class="text-[13px] ik-muted">Baris yang perlu tindakan selalu di atas. Menu ⋯: +10 menit, Paksa kumpul, Reset sesi, Detail.</div>
+                        <div class="text-[13px] ik-muted">Baris yang perlu tindakan selalu di atas. Klik nama untuk melihat detail. Menu ⋯: +10 menit, Paksa kumpul, Reset sesi, Detail.</div>
                     @endunless
                     <div class="overflow-x-auto">
                         <table class="ik-table">
@@ -59,7 +59,13 @@
                                 @foreach ($rows as $row)
                                     <tr wire:key="row-{{ $row['roll'] }}-{{ $row['session_id'] }}">
                                         <td>{{ $row['roll'] }}</td>
-                                        <td><strong>{{ $row['name'] }}</strong></td>
+                                        <td>
+                                            @if ($row['detail_url'])
+                                                <a href="{{ $row['detail_url'] }}" class="ik-name-link" title="Lihat detail {{ $row['name'] }}"><strong>{{ $row['name'] }}</strong></a>
+                                            @else
+                                                <strong>{{ $row['name'] }}</strong>
+                                            @endif
+                                        </td>
                                         <td><span class="ik-pill {{ $pill($row) }}">{{ $row['status_label'] }}</span></td>
                                         @if ($isLobby)
                                             <td>{{ $row['joined_at'] ? 'masuk '.$row['joined_at'] : '—' }}</td>

@@ -196,3 +196,14 @@ it('membuka kunci setelah deadline tidak menghidupkan sesi; langsung dikumpulkan
     expect(fn () => $this->integrity->unlock($this->session->fresh(), $this->guru))->toThrow(InvalidArgumentException::class, 'Waktu siswa ini sudah habis');
     expect($this->session->fresh()->status)->toBe(SessionStatus::Expired);
 });
+
+it('nama siswa di G-08 menjadi tautan ke Detail; nama tanpa sesi tidak', function () {
+    Student::factory()->create(['cohort_id' => $this->exam->cohort_id, 'name' => 'Belum Datang']);
+    $this->actingAs($this->guru);
+    $url = ExamResource::getUrl('student', ['record' => $this->exam, 'session' => $this->session->id]);
+
+    Livewire::test(MonitorExam::class, ['record' => $this->exam->getRouteKey()])
+        ->assertSeeHtml('<a href="'.e($url).'" class="ik-name-link"')
+        ->assertSee('Belum Datang')
+        ->assertDontSeeHtml('title="Lihat detail Belum Datang"');
+});
