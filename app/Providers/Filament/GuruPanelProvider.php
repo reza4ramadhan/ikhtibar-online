@@ -81,6 +81,7 @@ class GuruPanelProvider extends PanelProvider
             ->darkMode(false)
             ->sidebarWidth('15rem')
             ->renderHook(PanelsRenderHook::SIDEBAR_FOOTER, fn () => view('filament.partials.sidebar-footer'))
+            ->renderHook(PanelsRenderHook::SIDEBAR_LOGO_AFTER, fn () => view('filament.partials.sidebar-close'))
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => Blade::render("@vite('resources/js/guru-editor.js')"))
             ->renderHook(PanelsRenderHook::SIMPLE_PAGE_START, fn () => view('filament.partials.login-logo'))
             ->renderHook(PanelsRenderHook::AUTH_LOGIN_FORM_AFTER, fn () => view('filament.partials.login-footer'))

@@ -26,14 +26,15 @@ class ExamsTable
             // Catatan: Filament menyuntik parameter closure berdasarkan NAMA ($query, $record, $data, ...).
             ->modifyQueryUsing(fn (Builder $query) => $query->with(['subject:id,name', 'cohort:id,name']))
             ->columns([
-                TextColumn::make('title')->label('Judul')->sortable()->weight('bold')
+                TextColumn::make('title')->label('Judul')->sortable()->weight('bold')->wrap()
+                    ->extraCellAttributes(['data-card-title' => true])
                     ->description(fn (Exam $r) => $r->status === ExamStatus::Ready
                         ? 'lobi terbuka · '.$r->sessions()->where('status', SessionStatus::Waiting)->count().' siswa menunggu'
                         : $r->subject?->name),
-                TextColumn::make('cohort.name')->label('Kelas'),
+                TextColumn::make('cohort.name')->label('Kelas')->wrap()->extraCellAttributes(['data-label' => 'Kelas']),
                 TextColumn::make('access_token')->label('Kode')->fontFamily('mono')->weight('bold')->copyable()
-                    ->extraAttributes(['class' => 'ik-code']),
-                TextColumn::make('status')->label('Status')->badge()
+                    ->extraAttributes(['class' => 'ik-code'])->extraCellAttributes(['data-label' => 'Kode']),
+                TextColumn::make('status')->label('Status')->badge()->extraCellAttributes(['data-label' => 'Status'])
                     ->formatStateUsing(fn (ExamStatus $state) => $state->label())
                     ->color(fn (ExamStatus $state) => match ($state) {
                         ExamStatus::Draft => 'danger',
@@ -41,7 +42,7 @@ class ExamsTable
                         ExamStatus::Open => 'primary',
                         default => 'gray',
                     }),
-                TextColumn::make('finished_count')->label('Sudah kumpul')
+                TextColumn::make('finished_count')->label('Sudah kumpul')->extraCellAttributes(['data-label' => 'Sudah kumpul'])
                     ->counts(['sessions as finished_count' => fn ($s) => $s->whereIn('status', [SessionStatus::Submitted, SessionStatus::Expired])])
                     ->formatStateUsing(fn (Exam $r, $state) => in_array($r->status, [ExamStatus::Draft, ExamStatus::Ready], true)
                         ? '—' : $state.' / '.$r->cohort?->students()->where('is_active', true)->count()),
@@ -71,6 +72,8 @@ class ExamsTable
             ->deferFilters(false)
             // Tombol per status persis prototype: Dibuka → Monitor + ⋯, Ditutup → Hasil + ⋯,
             // Siap → Edit + Lobi, Draf → Edit + ⋯. Menu ⋯: Edit, Monitor, Hasil, Duplikat, Arsipkan.
+            // Kolom aksi berlabel; di layar < 768px baris tampil sebagai kartu (data-label, theme.css).
+            ->recordActionsColumnLabel('Aksi')
             ->recordActions([
                 EditAction::make('editInline')->label('Edit')->button()->color('gray')->icon(null)
                     ->visible(fn (Exam $record) => in_array($record->status, [ExamStatus::Draft, ExamStatus::Ready], true)),

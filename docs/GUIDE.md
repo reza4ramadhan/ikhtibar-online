@@ -160,6 +160,7 @@ Sebelum dipakai ujian sungguhan:
   - Kerangka: tanpa topbar, sidebar 240px dengan logo, nama guru + "Keluar" di bawah sidebar, subjudul tampil sebagai eyebrow di atas judul.
   - Layar yang tata letaknya berbeda dari Filament dibuat sebagai halaman kustom: editor soal dua panel (`EditExamQuestions`, G-05), setelan & cek (`EditExamSettings`, G-06), kelas & siswa (`App\Filament\Pages\KelasSiswa`, G-03), lobi/monitoring (`MonitorExam`, G-08), pratinjau layar penuh (`ExamPreviewController`, G-07).
   - Setelah mengubah tampilan, bandingkan tangkapan layar dengan frame di canvas.
+- Tabel di layar < 768px tampil sebagai kartu kalau selnya diberi `->extraCellAttributes(['data-label' => '…'])` (judul kartu: `data-card-title`), contohnya tabel Ujian. Kolom aksi diberi label lewat `->recordActionsColumnLabel('Aksi')`. Select memakai panah dari tema (jangan menulis shorthand `background` pada `.fi-select-input`, karena itu menghapus panahnya).
 - Warna Filament dari token design system (shade 600 = warna token); jangan memakai `Color::hex()` karena saturasinya dinaikkan.
 - Argumen aksi Filament jangan memakai nama yang sama dengan nama aksinya (mis. aksi `student` dengan argumen `student`): helper test Filament menganggapnya argumen per-aksi.
 - Aksi status ujian ada di satu tempat: `App\Filament\Resources\Exams\ExamActions`, yang memanggil `ExamLifecycle`.

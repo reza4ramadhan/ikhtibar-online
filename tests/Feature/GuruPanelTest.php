@@ -126,3 +126,16 @@ it('menduplikat ujian yang sudah ditutup dari tabel Ujian (kolom "Sudah kumpul" 
         ->and($copy->questions()->count())->toBe(1)
         ->and($exam->fresh()->status)->toBe(ExamStatus::Closed);
 });
+
+it('tabel Ujian punya kolom Aksi dan label sel untuk tampilan kartu di HP', function () {
+    Exam::factory()->create(['created_by' => $this->guru->id]);
+    $this->actingAs($this->guru);
+
+    Livewire::test(ListExams::class)
+        ->assertSee('Aksi')
+        ->assertSeeHtml('data-label="Kelas"')
+        ->assertSeeHtml('data-label="Sudah kumpul"');
+
+    // Tombol × drawer sidebar ada di kerangka panel (render hook).
+    $this->get(ExamResource::getUrl('index'))->assertOk()->assertSee('Tutup menu');
+});
