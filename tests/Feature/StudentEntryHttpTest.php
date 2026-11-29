@@ -25,6 +25,12 @@ it('menampilkan halaman masuk dengan CSP ketat dan header keamanan', function ()
         ->and($csp)->toContain("frame-ancestors 'none'");
 });
 
+it('halaman masuk punya tautan ke panel guru', function () {
+    $this->get('/masuk')->assertOk()
+        ->assertSee('Masuk sebagai guru')
+        ->assertSee('href="'.url('/guru').'"', false);
+});
+
 it('mengarahkan kode yang benar ke daftar nama', function () {
     $exam = Exam::factory()->ready()->create();
 

@@ -187,6 +187,11 @@ Atas permintaan pengguna: satu jenis akun guru yang bisa mengawasi semua ujian t
 - Gambar soal kini juga tampil untuk akun yang MFA-nya tidak diwajibkan (sebelumnya selalu butuh MFA, sehingga gambar tidak tampil untuk pengajar #24).
 Risiko yang diterima: kata sandi Pengawas Umum yang bocor cukup untuk membaca soal semua ujian yang lobinya sedang dibuka dan mengakhiri ujian apa pun yang sedang berjalan. Mitigasi: draf tidak terlihat, akun dibuat hanya oleh admin dan ditandai "Tidak wajib" di daftar akun serta di `ikhtibar:check`, semua aksi pengawasan tercatat di `lock_events`/audit log.
 
+### #33 — S-01: tautan "Masuk sebagai guru"
+**Status:** Diterima (2026-11-29), tambahan pada tampilan S-01 (#25)
+Atas permintaan pengguna. Di bawah tombol Masuk ada baris "Guru atau pengawas? **Masuk sebagai guru**" yang menuju `/guru`: guru yang belum login diarahkan ke halaman login panel, yang sudah login langsung ke panel. Sebelumnya guru harus mengetik `/guru` sendiri.
+Canvas S-01 tidak punya elemen ini, jadi tampilannya memakai gaya tautan halaman siswa (warna sage, tebal), rata kiri seperti formulirnya, dengan area sentuh minimal 44px. Tidak ada data baru yang terbuka di halaman siswa.
+
 ---
 
 ## Pertanyaan terbuka

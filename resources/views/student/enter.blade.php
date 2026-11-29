@@ -33,6 +33,8 @@
                 Beri tahu pengawas kalau masih belum bisa.
             </div>
             <button type="submit" class="btn btn-sage btn-block">Masuk</button>
+            {{-- Pintu ke panel guru; yang sudah login langsung masuk panel. --}}
+            <p class="entry-teacher">Guru atau pengawas? <a href="{{ url('/guru') }}">Masuk sebagai guru</a></p>
         </form>
         <div class="entry-rule" aria-hidden="true">
             <svg viewBox="0 0 40 40" focusable="false">

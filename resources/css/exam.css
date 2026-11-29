@@ -180,6 +180,8 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .notice-cookie strong { display: block; color: var(--tomato-deep); margin-bottom: 4px; }
 .notice-cookie[hidden] { display: none; }
 .entry .btn-sage { margin-top: 20px; min-height: 60px; font-size: 18px; border-radius: 14px; }
+.entry-teacher { margin-top: 12px; font-size: 15px; line-height: 23px; color: var(--muted); }
+.entry-teacher a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
 
 .code-entry { position: relative; }
 .code-entry .input { border: 1.5px solid #958f80; box-shadow: none; }
