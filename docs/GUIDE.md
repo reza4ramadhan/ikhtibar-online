@@ -19,6 +19,7 @@ Desain layar dan design system (acuan tampilan; kode layar G-xx/S-xx di dokumen 
 - Peran:
   - `admin`: bagian akademik. Mengelola user pengajar, mata pelajaran, periode, semua ujian, dan ekspor nilai.
   - `pengajar`: mengelola kelas dan daftar siswa (G-03), membuat ujian beserta soalnya (G-04–G-06), membuka lobi, mengawasi, membuka kunci, mengoreksi esai, merilis hasil.
+  - `pengawas` (Pengawas Umum, DECISIONS #32): melihat soal (lewat Pratinjau) dan mengawasi **semua** ujian yang lobinya sudah dibuka (mulai, buka kunci, tambah waktu, akhiri), membuat dan mengedit ujian buatannya sendiri seperti pengajar. Tidak melihat draf milik orang lain, tidak mengelola kelas/siswa. Bawaannya tanpa MFA; admin bisa mewajibkannya.
   - Siswa (mahasiswa): **tidak punya akun**. Masuk dengan kode ujian lalu memilih nama (S-01, S-02), lihat DECISIONS #10.
 - Pengawas membuka kunci **dari perangkatnya sendiri**, bukan lewat PIN di perangkat mahasiswa.
 - Deteksi keluar layar yang keliru (false positive) masih bisa diterima, karena pengawas akan mendatangi meja mahasiswa.

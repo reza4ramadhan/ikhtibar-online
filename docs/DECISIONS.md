@@ -176,6 +176,17 @@ Atas permintaan pengguna, Monitoring di layar < 768px dioptimalkan untuk pengawa
 **Status:** Diterima (2026-11-27)
 Atas permintaan pengguna. Sebelumnya klik baris di tabel Ujian selalu membuka editor. Kini: **Draf** → editor (1. Info), **Siap/Dibuka** → Lobi/Monitoring (G-08), **Ditutup/Diarsipkan** → Hasil (G-10). Tujuannya sama dengan tombol utama di kolom Aksi. Kalau pengguna tidak berhak atas halaman tujuan (mis. pengawas yang bukan pembuat pada draf), klik jatuh ke editor bila boleh mengedit, atau baris tidak bisa diklik. Logika di `ExamsTable::recordUrl()`.
 
+### #32 — Peran Pengawas Umum (`pengawas`)
+**Status:** Diterima (2026-11-29), melonggarkan SECURITY §3 dan §4 untuk peran ini
+Atas permintaan pengguna: satu jenis akun guru yang bisa mengawasi semua ujian tanpa harus ditambahkan sebagai pengawas di tiap ujian, dan login tanpa MFA. Dipilih peran ketiga (bukan bendera di akun pengajar) supaya aturan pengajar tidak berubah.
+- **Melihat dan mengawasi semua ujian yang bukan draf** (Siap, Dibuka, Ditutup, Diarsipkan): lobi/monitoring, mulai ujian, buka kunci, tambah waktu, paksa kumpul, reset sesi, tutup pintu masuk, **akhiri ujian**, lihat hasil dan ekspor. Soal ujian orang lain hanya dibaca lewat Pratinjau G-07. Teknis: `ExamPolicy::view` (dan `supervise`) + `ExamResource::getEloquentQuery()`.
+- **Draf milik orang lain tidak terlihat** (mitigasi yang dipilih pengguna): soal baru bisa dibuka Pengawas Umum setelah pembuatnya membuka lobi, yaitu di hari ujian. Ini membatasi kebocoran soal jauh sebelum ujian kalau kata sandi akun ini bocor.
+- **Mengedit hanya ujian buatannya sendiri** (`ExamPolicy::update` tidak berubah): bisa membuat ujian dan soalnya (G-04–G-06), membuka lobi, merilis hasil, Perbaiki nilai/kunci, seperti pengajar. Buka lobi, Kembalikan ke Draf, Buka ulang, Rilis, dan Perbaiki nilai/kunci ujian orang lain tetap tertutup. Admin bisa menjadikannya pengampu ujian.
+- **Tidak mengelola kelas dan siswa** (G-03 tersembunyi; `CohortPolicy`, `StudentPolicy`). Kelas peserta tetap bisa dipilih saat membuat ujian.
+- **MFA:** bawaannya tidak diwajibkan. Saat admin membuat akun Pengawas Umum atau mengganti peran akun menjadi Pengawas Umum, `mfa_required` = false, autentikator dihapus, dan tercatat `user.mfa_disabled`. Admin bisa memakai "Wajibkan MFA" / "Nonaktifkan MFA" seperti pada pengajar (#24). Mengganti peran mengembalikan kewajiban MFA ke bawaan peran baru (pengajar/admin: wajib). Pembuatan akun (`user.created`) dan pergantian peran (`user.role_changed`) kini tercatat di audit log (SECURITY §7).
+- Gambar soal kini juga tampil untuk akun yang MFA-nya tidak diwajibkan (sebelumnya selalu butuh MFA, sehingga gambar tidak tampil untuk pengajar #24).
+Risiko yang diterima: kata sandi Pengawas Umum yang bocor cukup untuk membaca soal semua ujian yang lobinya sedang dibuka dan mengakhiri ujian apa pun yang sedang berjalan. Mitigasi: draf tidak terlihat, akun dibuat hanya oleh admin dan ditandai "Tidak wajib" di daftar akun serta di `ikhtibar:check`, semua aksi pengawasan tercatat di `lock_events`/audit log.
+
 ---
 
 ## Pertanyaan terbuka

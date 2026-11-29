@@ -148,7 +148,7 @@ class ProductionCheck extends Command
         $pending = $accounts->filter(fn (User $u) => $u->requiresMfa() && blank($u->app_authentication_secret))->count();
         $this->warnUnless($pending === 0, 'Akun wajib MFA sudah mengatur MFA', "{$pending} akun belum mengatur MFA (akan diminta saat login)");
         $optional = $accounts->reject(fn (User $u) => $u->requiresMfa())->count();
-        $this->warnUnless($optional === 0, 'MFA wajib untuk semua akun', "{$optional} akun pengajar tanpa kewajiban MFA (dinonaktifkan admin, DECISIONS #24)");
+        $this->warnUnless($optional === 0, 'MFA wajib untuk semua akun', "{$optional} akun tanpa kewajiban MFA (pengajar yang dinonaktifkan admin atau Pengawas Umum, DECISIONS #24, #32)");
     }
 
     private function checkExams(): void

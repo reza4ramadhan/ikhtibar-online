@@ -19,7 +19,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 /**
- * Admin atau pengajar. Siswa tidak punya akun (DECISIONS #10), lihat Student.
+ * Admin, pengajar, atau Pengawas Umum (DECISIONS #32). Siswa tidak punya akun (DECISIONS #10), lihat Student.
  * `role`, `is_active`, dan `mfa_required` sengaja tidak fillable (SECURITY §4).
  */
 #[Fillable(['name', 'email', 'password'])]
@@ -43,15 +43,16 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         ];
     }
 
-    /** Hanya admin/pengajar aktif (SECURITY §3). Dicek di setiap request panel. */
+    /** Hanya admin/pengajar/pengawas aktif (SECURITY §3). Dicek di setiap request panel. */
     public function canAccessPanel(Panel $panel): bool
     {
         return $this->is_active
-            && in_array($this->role, [UserRole::Admin, UserRole::Pengajar], true);
+            && in_array($this->role, [UserRole::Admin, UserRole::Pengajar, UserRole::Pengawas], true);
     }
 
     /**
-     * MFA wajib untuk semua admin, dan untuk pengajar kecuali dinonaktifkan admin (DECISIONS #24).
+     * MFA wajib untuk semua admin; untuk pengajar dan Pengawas Umum mengikuti `mfa_required`,
+     * yang diatur admin (DECISIONS #24, #32).
      * Kolom `mfa_required` sengaja tidak fillable.
      */
     public function requiresMfa(): bool
@@ -67,6 +68,11 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     public function isPengajar(): bool
     {
         return $this->role === UserRole::Pengajar;
+    }
+
+    public function isPengawas(): bool
+    {
+        return $this->role === UserRole::Pengawas;
     }
 
     public function createdExams(): HasMany
