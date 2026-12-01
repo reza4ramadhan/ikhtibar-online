@@ -27,6 +27,13 @@
     RewriteCond %{HTTP_HOST} ^(www\.)?simtad\.or\.id$ [NC]
     RewriteRule ^(.*)$ /index.php/ujian/$1 [L]
 
+    # Sebelum #35, simtad.or.id/ujian/X dialihkan 301 ke ujian.simtad.or.id/X, dan browser menyimpan
+    # 301 itu. Pengunjung menu ujian SIMTAD yang tersesat ke sini dikembalikan ke SIMTAD lewat
+    # index.php/ujian/X: alamat itu berbeda dari yang tersimpan, jadi tidak berputar. 302 supaya
+    # tidak ikut disimpan. Hanya awalan menu SIMTAD; Ikhtibar tidak punya rute ini (DECISIONS #36).
+    RewriteCond %{HTTP_HOST} ^ujian\.simtad\.or\.id$ [NC]
+    RewriteRule ^((ziyadah|kenaikanjilid)(/.*)?)$ https://simtad.or.id/index.php/ujian/$1 [R=302,L]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

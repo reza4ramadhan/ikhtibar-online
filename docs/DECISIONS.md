@@ -210,6 +210,12 @@ Efek samping yang menguntungkan: file Ikhtibar di folder itu (`build/`, `index.p
 `ikhtibar:check --http` kini memastikan `APP_ALT_URLS` (`https://simtad.or.id/ujian`) **tidak** dilayani Ikhtibar: tidak dialihkan ke `APP_URL`, tanpa cookie Laravel, dan `.env` tidak terbuka.
 Konsekuensi: aturan ini mengikat Ikhtibar pada nama folder `ujian` dan pada cara SIMTAD dipanggil (`index.php/…`). Kalau SIMTAD pindah framework atau folder subdomain berubah, aturannya perlu disesuaikan. Pengalihan lama berstatus 301, jadi CDN Hostinger dan browser yang pernah membukanya bisa menyimpannya sampai cache dibersihkan (hPanel → CDN → Flush cache).
 
+### #36 — Pengunjung menu ujian SIMTAD yang tersesat ke `ujian.simtad.or.id` dikembalikan ke SIMTAD
+**Status:** Diterima (2026-12-01), tambahan pada #35
+Setelah #35 terpasang, server sudah benar, tetapi menu "Ujian Tahfidz" di browser pengguna masih menuju `ujian.simtad.or.id/ziyadah`. Pengalihan lama (#22) berstatus 301, dan browser menyimpannya tanpa batas waktu, sehingga tidak bertanya ke server lagi. Ini mengenai setiap pengguna SIMTAD yang membuka menu itu selama masalah berlangsung, dan membersihkan cache satu per satu merepotkan.
+`public/.htaccess` kini menangkap `/ziyadah…` dan `/kenaikanjilid…` di host `ujian.simtad.or.id`, lalu mengalihkan dengan **302** ke `https://simtad.or.id/index.php/ujian/…`. Alamat `index.php/ujian/…` berbeda dari alamat yang tersimpan di browser, jadi tidak berputar, dan SIMTAD (CodeIgniter) menjawabnya sama seperti `/ujian/…`. Dipakai 302 supaya tidak ikut tersimpan permanen. Hanya dua awalan menu SIMTAD itu yang ditangkap; Ikhtibar tidak punya rute dengan nama tersebut, dan path lain tetap 404 dari Ikhtibar. Sudah diuji di server.
+Konsekuensi: di bilah alamat pengguna yang terdampak tampil `…/index.php/ujian/ziyadah`. Kalau SIMTAD menambah menu `/ujian/…` lain, awalannya perlu ditambahkan ke aturan ini. Aturan ini boleh dihapus setelah cache browser pengguna diperkirakan sudah berganti (misalnya setelah satu semester).
+
 ---
 
 ## Pertanyaan terbuka
