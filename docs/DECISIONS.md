@@ -224,6 +224,12 @@ Pengguna melaporkan skor tidak tampil ke siswa. Logika di server sudah benar (sk
 - Kalau setelan "Tidak ditampilkan", S-06 menulis "Tidak ditampilkan di aplikasi untuk ujian ini", bukan "Dibagikan pengawas setelah ujian ditutup" yang menjanjikan sesuatu yang tidak akan terjadi.
 Batas yang tersisa: cookie perangkat berlaku 12 jam (SECURITY §5), jadi hasil yang dirilis lebih dari 12 jam setelah siswa masuk tidak bisa dilihat siswa di aplikasi.
 
+### #38 — Font Amiri dimuat lewat `400.css`, bukan `arabic-400.css`
+**Status:** Diterima (2026-12-02)
+Pengguna melaporkan teks Arab berkurung tampil `)لاَ يَنْظُرُ اللهُ)`: kurung buka tampil sebagai kurung tutup, di editor guru maupun halaman ujian siswa. Teks soal di DB benar.
+Penyebabnya, `@fontsource/amiri/arabic-400.css` tidak memiliki `unicode-range`, sehingga file subset Arab dipakai untuk semua karakter. Subset itu memuat `(` tetapi tidak memuat `)`, `[ ]`, `{ }`, sehingga di baris RTL `(` dan `)` dibentuk menjadi glyph yang sama (diperiksa dengan fontTools/HarfBuzz dan Chrome).
+Perbaikan: `exam.css` dan tema guru mengimpor `@fontsource/amiri/400.css` dari paket yang sama, yang membagi Amiri ke subset Arab, Latin, dan Latin-ext dengan `unicode-range`. Kurung diambil dari subset Latin, yang punya kedua kurung dan dicerminkan dengan benar. Subset Latin (±20 kB) hanya diunduh kalau halaman memuat karakter Latin di teks Arab. Usulan alternatif (font kurung terpisah lewat `local()`) tidak dipakai karena bergantung pada font yang terpasang di HP siswa. Test di `PrototypeAlignmentTest` mencegah impor lama kembali.
+
 ---
 
 ## Pertanyaan terbuka

@@ -147,3 +147,13 @@ it('gambar soal hanya untuk guru ber-MFA yang berhak dan siswa dengan sesi aktif
     $this->withCookie(...$cookie)->get($url)->assertOk();                   // sesi aktif
     $this->withCookie($cookie[0], $session->id.'|salah')->get($url)->assertNotFound();
 });
+
+it('memuat Amiri dengan unicode-range supaya kurung pada teks Arab tidak terbalik (DECISIONS #38)', function () {
+    // arabic-400.css tidak punya unicode-range, dan subset Arabnya hanya memuat "(" sehingga di
+    // baris RTL "(" dan ")" tampil sebagai glyph yang sama. 400.css mengambil kurung dari subset Latin.
+    foreach (['resources/css/exam.css', 'resources/css/filament/guru/theme.css'] as $file) {
+        $css = file_get_contents(base_path($file));
+        expect($css)->toContain('@fontsource/amiri/400.css')
+            ->not->toContain('@fontsource/amiri/arabic-400.css');
+    }
+});
