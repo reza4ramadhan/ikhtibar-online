@@ -36,6 +36,17 @@ class ExamLifecycle
     }
 
     /**
+     * Ujian dengan kode ini yang sudah pernah dibuka untuk siswa (bukan draf), dipakai hanya untuk
+     * mengembalikan perangkat yang sudah punya sesi di ujian itu ke sesinya (DECISIONS #37).
+     */
+    public function findByAccessTokenForReturn(string $token): ?Exam
+    {
+        $exam = Exam::query()->where('access_token', strtoupper(trim($token)))->first();
+
+        return $exam !== null && $exam->status !== ExamStatus::Draft ? $exam : null;
+    }
+
+    /**
      * Siswa memilih namanya (S-02). Mengembalikan sesi dan token perangkat mentah;
      * token mentah hanya dikirim sekali ke browser dan tidak disimpan.
      *

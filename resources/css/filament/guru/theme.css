@@ -1,5 +1,5 @@
 @import '../../../../vendor/filament/filament/resources/css/theme.css';
-@import '@fontsource/amiri/arabic-400.css';
+@import '@fontsource/amiri/400.css'; /* bukan arabic-400.css: tanpa unicode-range, kurung tampil salah (DECISIONS #38) */
 
 @source '../../../../app/Filament/**/*';
 @source '../../../../resources/views/filament/**/*';

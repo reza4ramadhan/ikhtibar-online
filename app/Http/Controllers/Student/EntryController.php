@@ -93,16 +93,19 @@ class EntryController extends Controller
             'code.required' => 'Masukkan kode ujian.',
         ]);
 
+        // Perangkat ini sudah punya sesi di ujian ini (mis. tab tertutup): lanjutkan, juga setelah
+        // pintu masuk ditutup atau ujian selesai, supaya siswa bisa melihat skor yang dirilis
+        // (DECISIONS #37). Tanpa cookie perangkat yang cocok, kode tetap hanya berlaku saat masuk dibuka.
+        $known = $this->lifecycle->findByAccessTokenForReturn($data['code']);
+        if ($known && ($existing = $this->existingSession($request, $known))) {
+            return redirect()->route('student.exam', $existing);
+        }
+
         $exam = $this->lifecycle->findByAccessToken($data['code']);
         if ($exam === null) {
             Log::info('exam.entry_rejected', ['ip' => $request->ip()]);
 
             return back()->withInput()->withErrors(['code' => ExamEntryException::closed()->getMessage()]);
-        }
-
-        // Perangkat ini sudah punya sesi di ujian ini (mis. tab tertutup): lanjutkan.
-        if ($existing = $this->existingSession($request, $exam)) {
-            return redirect()->route('student.exam', $existing);
         }
 
         $request->session()->put(self::SESSION_KEY, $exam->id);
