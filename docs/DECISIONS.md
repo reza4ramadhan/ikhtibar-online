@@ -111,7 +111,7 @@ Server butuh **PHP 8.4.1+** (bukan 8.3 seperti tertulis sebelumnya). Backup tere
 Pemeriksaan konfigurasi dikumpulkan di `php artisan ikhtibar:check`, dan admin pertama dibuat dengan `php artisan ikhtibar:make-admin`. Seluruh langkah server sudah digladikan secara lokal (paket rilis tanpa dependency dev, `.env` produksi, MySQL): gladi ini menemukan dan memperbaiki satu bug (tanda cron disimpan sebagai objek, padahal cache produksi menolak objek).
 
 ### #22 — Subdomain `ujian.simtad.or.id`; folder subdomain = symlink ke `~/ikhtibar/public`
-**Status:** Diterima (2026-11-23)
+**Status:** Diterima (2026-11-23); nama folder `public_html/ujian` **diganti oleh #34**
 Subdomain sudah dibuat di hPanel akun SIMTAD dengan folder bawaan `~/domains/simtad.or.id/public_html/ujian`. Folder itu juga terjangkau lewat `simtad.or.id/ujian/`, jadi **kode Laravel tidak boleh ditaruh di sana**. Kode aplikasi di `~/ikhtibar` (#21, di luar `public_html`). Rencana awal: folder `public_html/ujian` diganti symlink ke `~/ikhtibar/public`. Pada deploy pertama (2026-11-23) **Hostinger tidak mengikuti symlink itu (404)**, jadi dipakai alternatifnya: folder `public_html/ujian` berisi **salinan `public/`** yang diperbarui `scripts/deploy.sh` (`DEPLOY_PUBLIC_DIR`) di setiap deploy, dengan `index.php` yang menunjuk ke `~/ikhtibar` lewat path absolut. Skrip menolak `DEPLOY_PUBLIC_DIR` yang bukan tepat satu subfolder di dalam `public_html`, supaya file SIMTAD tidak tersentuh.
 Akses lewat `simtad.or.id/ujian/…` dialihkan (301) ke `https://ujian.simtad.or.id/…` oleh `public/.htaccess`, supaya cookie dan URL selalu memakai satu alamat. `php artisan ikhtibar:check --http` juga memeriksa alamat kedua itu (`APP_ALT_URLS`): `.env` harus 404/403 dari kedua alamat. SSL subdomain perlu dicek di hPanel.
 **PHP:** SIMTAD berjalan di PHP 7.4, dan versi PHP di hPanel berlaku untuk situs utama, jadi tidak diubah. Atas saran support Hostinger, `ujian.simtad.or.id` memakai PHP 8.4 lewat `SetHandler application/x-lsphp84` di `public/.htaccess`, dibungkus `<IfModule LiteSpeed>` supaya di server lain kode PHP tidak terkirim mentah. Batas upload dan memori juga diatur di blok yang sama. CLI, composer, dan cron memakai path lengkap PHP 8.4 (`DEPLOY_PHP`). Catatan: PHP 7.4 untuk SIMTAD sudah tidak mendapat pembaruan keamanan, dan berbagi akun dengan Ikhtibar (SECURITY §10); menaikkannya dijadwalkan terpisah.
@@ -191,6 +191,16 @@ Risiko yang diterima: kata sandi Pengawas Umum yang bocor cukup untuk membaca so
 **Status:** Diterima (2026-11-29), tambahan pada tampilan S-01 (#25)
 Atas permintaan pengguna. Di bawah tombol Masuk ada baris "Guru atau pengawas? **Masuk sebagai guru**" yang menuju `/guru`: guru yang belum login diarahkan ke halaman login panel, yang sudah login langsung ke panel. Sebelumnya guru harus mengetik `/guru` sendiri.
 Canvas S-01 tidak punya elemen ini, jadi tampilannya memakai gaya tautan halaman siswa (warna sage, tebal), rata kiri seperti formulirnya, dengan area sentuh minimal 44px. Tidak ada data baru yang terbuka di halaman siswa.
+
+### #34 — Folder subdomain `public_html/ikhtibar-web`, bukan `public_html/ujian`
+**Status:** Diterima (2026-12-01), mengganti nama folder di #22
+Menu SIMTAD "Ujian Tahfidz" (`simtad.or.id/ujian/ziyadah`) dan "Ujian Kenaikan Jilid/Juz" (`/ujian/kenaikanjilid`) terlempar ke `ujian.simtad.or.id/ziyadah` dan berakhir 404. Penyebabnya, folder bawaan subdomain `public_html/ujian` bernama sama dengan awalan URL modul ujian SIMTAD:
+- `.htaccess` SIMTAD hanya meneruskan request ke aplikasinya kalau folder dengan nama itu tidak ada, jadi semua `/ujian/...` masuk ke folder Ikhtibar;
+- di sana aturan pengalihan dari #22 (`simtad.or.id/...` → `ujian.simtad.or.id/...`, 301) melempar pengunjung ke Ikhtibar.
+Waktu #22 diputuskan, `simtad.or.id/ujian/` dianggap hanya jalan pintas ke folder subdomain; awalan URL SIMTAD tidak diperiksa.
+Perbaikan: subdomain dibuat ulang dengan custom folder `public_html/ikhtibar-web` (nama yang tidak dipakai SIMTAD), `DEPLOY_PUBLIC_DIR` dan `APP_ALT_URLS` ikut diganti, lalu folder lama dipindah ke luar `public_html`. Alamat Ikhtibar tetap `ujian.simtad.or.id`. `.htaccess` utama SIMTAD tidak diubah, supaya aplikasi yang sedang dipakai tidak ikut berisiko. Aturan pengalihan tetap dipakai untuk `simtad.or.id/ikhtibar-web/`. Langkahnya di `docs/DEPLOY.md` §F.
+Folder subdomain di luar `public_html` (saran awal) tidak dipilih: custom folder subdomain Hostinger berada di dalam `public_html` **(cek)**, dan symlink ke luar tidak diikuti (#22).
+Konsekuensi: pengalihan lama berstatus 301, jadi browser yang pernah membukanya bisa menyimpan pengalihan itu sampai cache dibersihkan.
 
 ---
 

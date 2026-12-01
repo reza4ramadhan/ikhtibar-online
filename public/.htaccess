@@ -19,8 +19,10 @@
 
     RewriteEngine On
 
-    # Folder subdomain (public_html/ujian) juga terjangkau lewat simtad.or.id/ujian/.
-    # Alihkan ke satu alamat resmi supaya cookie dan URL konsisten (DECISIONS #22).
+    # Folder subdomain (public_html/ikhtibar-web) juga terjangkau lewat simtad.or.id/ikhtibar-web/.
+    # Alihkan ke satu alamat resmi supaya cookie dan URL konsisten (DECISIONS #22, #34).
+    # Aturan ini menangkap semua path di folder itu, jadi nama folder tidak boleh sama dengan
+    # awalan URL SIMTAD (dulu public_html/ujian menutupi simtad.or.id/ujian/ziyadah dst.).
     RewriteCond %{HTTP_HOST} ^(www\.)?simtad\.or\.id$ [NC]
     RewriteRule ^(.*)$ https://ujian.simtad.or.id/$1 [R=301,L]
 

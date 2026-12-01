@@ -33,11 +33,11 @@ describe('ikhtibar:check', function () {
         $this->artisan('ikhtibar:check')->doesntExpectOutputToContain('belum pernah: pasang cron');
     });
 
-    it('memeriksa alamat kedua (simtad.or.id/ujian): .env tertutup dan dialihkan ke APP_URL', function (int $altStatus, ?string $location, bool $ok) {
-        config(['app.url' => 'https://ujian.simtad.or.id', 'app.alt_urls' => ['https://simtad.or.id/ujian']]);
+    it('memeriksa alamat kedua (simtad.or.id/ikhtibar-web): .env tertutup dan dialihkan ke APP_URL', function (int $altStatus, ?string $location, bool $ok) {
+        config(['app.url' => 'https://ujian.simtad.or.id', 'app.alt_urls' => ['https://simtad.or.id/ikhtibar-web']]);
         Http::fake(function (Request $request) use ($altStatus, $location) {
             return match (true) {
-                $request->url() === 'https://simtad.or.id/ujian/masuk' => Http::response('', $altStatus, array_filter(['Location' => $location])),
+                $request->url() === 'https://simtad.or.id/ikhtibar-web/masuk' => Http::response('', $altStatus, array_filter(['Location' => $location])),
                 str_ends_with($request->url(), '/masuk') && str_starts_with($request->url(), 'https://') => Http::response('ok', 200, ['Strict-Transport-Security' => 'max-age=31536000', 'X-Frame-Options' => 'DENY']),
                 str_ends_with($request->url(), '/masuk') => Http::response('', 301, ['Location' => 'https://ujian.simtad.or.id/masuk']),
                 default => Http::response('', 404),
@@ -46,7 +46,7 @@ describe('ikhtibar:check', function () {
 
         // Satu tabel = satu tulisan ke output, dan tiap tulisan hanya bisa memenuhi satu expectsOutputToContain.
         $ok
-            ? $this->artisan('ikhtibar:check --http')->expectsOutputToContain('https://simtad.or.id/ujian dialihkan ke APP_URL')->doesntExpectOutputToContain('cek public/.htaccess')
+            ? $this->artisan('ikhtibar:check --http')->expectsOutputToContain('https://simtad.or.id/ikhtibar-web dialihkan ke APP_URL')->doesntExpectOutputToContain('cek public/.htaccess')
             : $this->artisan('ikhtibar:check --http')->expectsOutputToContain('cek public/.htaccess');
     })->with([
         'dialihkan' => [301, 'https://ujian.simtad.or.id/masuk', true],

@@ -1,9 +1,9 @@
 # Deploy ke Hostinger — Ikhtibar Online Sekolah Dai
 
-Panduan memasang dan memperbarui aplikasi di **Hostinger Business** (akun yang sama dengan SIMTAD) di **`https://ujian.simtad.or.id`** (DECISIONS #9, #21, #22).
+Panduan memasang dan memperbarui aplikasi di **Hostinger Business** (akun yang sama dengan SIMTAD) di **`https://ujian.simtad.or.id`** (DECISIONS #9, #21, #22, #34).
 Batasan hosting ada di `docs/GUIDE.md` §3; syarat keamanan produksi di `docs/SECURITY.md` §10.
 
-Ringkasnya: aplikasi diletakkan di `~/ikhtibar` (di luar `public_html`), dan folder subdomain `~/domains/simtad.or.id/public_html/ujian` berisi salinan `public/` yang diperbarui skrip deploy (Hostinger tidak mengikuti symlink). Deploy dilakukan dari laptop dengan `scripts/deploy.sh`, yang mengirim kode lewat SSH (rsync) lalu menjalankan `composer install` dan migrasi di server.
+Ringkasnya: aplikasi diletakkan di `~/ikhtibar` (di luar `public_html`), dan folder subdomain `~/domains/simtad.or.id/public_html/ikhtibar-web` berisi salinan `public/` yang diperbarui skrip deploy (Hostinger tidak mengikuti symlink). Deploy dilakukan dari laptop dengan `scripts/deploy.sh`, yang mengirim kode lewat SSH (rsync) lalu menjalankan `composer install` dan migrasi di server.
 
 > Hal yang ditandai **(cek)** adalah detail Hostinger yang bisa berbeda per akun. Pastikan di hPanel sebelum melanjutkan.
 
@@ -12,7 +12,8 @@ Ringkasnya: aplikasi diletakkan di `~/ikhtibar` (di luar `public_html`), dan fol
 ## A. Pemasangan pertama (sekali saja)
 
 ### 1. Subdomain dan HTTPS
-1. ✓ Subdomain `ujian.simtad.or.id` sudah dibuat di hPanel, dengan folder `~/domains/simtad.or.id/public_html/ujian`. Folder ini juga terjangkau lewat `simtad.or.id/ujian/`, karena itu kode aplikasi **tidak** ditaruh di sana (DECISIONS #22).
+1. Subdomain `ujian.simtad.or.id` dibuat di hPanel dengan **custom folder** `ikhtibar-web`, yaitu `~/domains/simtad.or.id/public_html/ikhtibar-web`. Folder ini juga terjangkau lewat `simtad.or.id/ikhtibar-web/`, karena itu kode aplikasi **tidak** ditaruh di sana (DECISIONS #22).
+   - **Jangan memakai folder bawaan `ujian`.** Folder di `public_html` menutupi rute SIMTAD dengan awalan yang sama, dan SIMTAD memakai `/ujian/...` (DECISIONS #34). Cara pindah dari folder lama ada di bagian F.
 2. hPanel → **Security → SSL**: pasang SSL untuk subdomain, lalu aktifkan **Force HTTPS**.
 
 ### 2. PHP 8.4 (tanpa mengubah SIMTAD)
@@ -48,9 +49,9 @@ hPanel → **Databases → MySQL Databases**: buat database dan **user baru khus
 6. Jalankan lagi `scripts/deploy.sh` dari laptop. Kali ini skrip memasang dependency, membuat `APP_KEY` (sekali saja), menjalankan migrasi, dan mengisi cache.
 
 ### 5. Folder web subdomain (otomatis)
-Hostinger **tidak mengikuti symlink** dari folder subdomain ke luar `public_html`. Ini sudah dicoba pada deploy pertama (2026-11-23): hasilnya 404. Karena itu `scripts/deploy.sh`, dengan `DEPLOY_PUBLIC_DIR` terisi, mengisi `~/domains/simtad.or.id/public_html/ujian` dengan **salinan `public/`** pada setiap deploy:
+Hostinger **tidak mengikuti symlink** dari folder subdomain ke luar `public_html`. Ini sudah dicoba pada deploy pertama (2026-11-23): hasilnya 404. Karena itu `scripts/deploy.sh`, dengan `DEPLOY_PUBLIC_DIR` terisi, mengisi `~/domains/simtad.or.id/public_html/ikhtibar-web` dengan **salinan `public/`** pada setiap deploy:
 - `index.php` dibuat ulang dengan path absolut ke `~/ikhtibar` (vendor, bootstrap, mode pemeliharaan).
-- `.htaccess` ikut tersalin, termasuk blok PHP 8.4 dan pengalihan `simtad.or.id/ujian`.
+- `.htaccess` ikut tersalin, termasuk blok PHP 8.4 dan pengalihan `simtad.or.id/ikhtibar-web`.
 - Kode aplikasi, `.env`, dan `storage/` tetap di `~/ikhtibar`, di luar jangkauan web.
 
 Tidak ada langkah manual. Folder bawaan Hostinger (`default.php`) sudah dipindah ke `~/ujian.lama` dan boleh dihapus.
@@ -79,7 +80,7 @@ php artisan ikhtibar:check --http
 ```
 Semua baris wajib harus ✓. Baris `!` adalah peringatan, misalnya DeepSeek belum diisi. Opsi `--http` mengecek dari luar:
 - `/.env` dan `/composer.json` harus 404/403 di `ujian.simtad.or.id`,
-- `simtad.or.id/ujian/.env` tidak terbuka, dan `simtad.or.id/ujian/masuk` dialihkan ke `ujian.simtad.or.id` (`APP_ALT_URLS`),
+- `simtad.or.id/ikhtibar-web/.env` tidak terbuka, dan `simtad.or.id/ikhtibar-web/masuk` dialihkan ke `ujian.simtad.or.id` (`APP_ALT_URLS`),
 - HTTPS dipaksa,
 - HSTS dan `X-Frame-Options` aktif.
 
@@ -156,3 +157,27 @@ Prosedur ini sudah diuji di MySQL lokal: jumlah baris semua tabel dan isi soal (
 | Tampilan panel guru polos (CSS hilang) | `php artisan filament:upgrade && php artisan optimize`. |
 | Setelah mengubah `.env` tidak berpengaruh | `php artisan optimize` (konfigurasi di-cache). |
 | Server tidak bisa diakses saat ujian | Jalankan rencana cadangan kertas (`docs/SECURITY.md` §16). |
+| Menu SIMTAD `simtad.or.id/<awalan>/…` terlempar ke `ujian.simtad.or.id` dan 404 | Ada folder bernama `<awalan>` di `public_html` yang berisi salinan `public/` Ikhtibar. Pindahkan folder subdomain (bagian F). |
+
+---
+
+## F. Pindah folder subdomain dari `public_html/ujian` ke `public_html/ikhtibar-web` (sekali, DECISIONS #34)
+
+Folder lama `public_html/ujian` menutupi menu ujian SIMTAD (`simtad.or.id/ujian/ziyadah`, `/ujian/kenaikanjilid`). Alamat Ikhtibar tetap `ujian.simtad.or.id`; yang berubah hanya folder di server. Kerjakan saat **tidak ada ujian** (Ikhtibar tidak bisa dibuka beberapa menit). `.htaccess` utama SIMTAD tidak disentuh.
+
+1. Di laptop, ubah `DEPLOY_PUBLIC_DIR` di `scripts/deploy.env` menjadi `…/public_html/ikhtibar-web`.
+2. Di server, ganti `APP_ALT_URLS` di `~/ikhtibar/.env` menjadi `https://simtad.or.id/ikhtibar-web`.
+3. hPanel → **Domains → Subdomains**: hapus `ujian.simtad.or.id`, lalu buat lagi dengan centang **custom folder** dan isi `ikhtibar-web` **(cek)**. Kalau hPanel bisa mengganti folder tanpa menghapus subdomain, pakai cara itu.
+4. Jalankan `scripts/deploy.sh` dari laptop. Skrip mengisi folder baru dan menjalankan `ikhtibar:check --http`.
+5. Di server, pindahkan folder lama ke luar `public_html` (jangan dihapus dulu):
+   ```bash
+   mv ~/domains/simtad.or.id/public_html/ujian ~/ujian-ikhtibar.lama
+   ```
+6. hPanel → **Security → SSL**: pastikan SSL `ujian.simtad.or.id` aktif lagi dan Force HTTPS menyala.
+7. Periksa:
+   - `https://simtad.or.id/ujian/ziyadah` dan `/ujian/kenaikanjilid` kembali dijawab SIMTAD (tanpa pengalihan),
+   - `https://ujian.simtad.or.id/masuk` dan `/guru` terbuka,
+   - `php artisan ikhtibar:check --http` semua ✓.
+8. Kalau sudah normal beberapa hari, hapus `~/ujian-ikhtibar.lama`.
+
+Pengalihan lama berstatus 301, jadi browser yang pernah membuka menu itu bisa masih menyimpannya. Kalau seseorang masih terlempar ke `ujian.simtad.or.id`, minta ia membersihkan cache browser atau mencoba jendela penyamaran.
