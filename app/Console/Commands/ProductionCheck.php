@@ -180,10 +180,14 @@ class ProductionCheck extends Command
             foreach ((array) config('app.alt_urls') as $alt) {
                 $alt = rtrim((string) $alt, '/');
                 $env = Http::timeout(10)->withoutRedirecting()->get($alt.'/.env')->status();
-                $this->expect(in_array($env, [301, 302, 308, 403, 404], true), "Tidak bisa diakses: {$alt}/.env", "HTTP {$env}");
+                $this->expect($env < 200 || $env >= 300, "Tidak bisa diakses: {$alt}/.env", "HTTP {$env}");
+                // Alamat ini milik situs lain (SIMTAD, DECISIONS #35): Ikhtibar tidak boleh menjawabnya,
+                // baik dengan pengalihan ke APP_URL maupun dengan halaman Laravel (cookie XSRF-TOKEN).
                 $page = Http::timeout(10)->withoutRedirecting()->get($alt.'/masuk');
-                $this->expect(in_array($page->status(), [301, 308], true) && str_starts_with((string) $page->header('Location'), $base.'/'),
-                    "{$alt} dialihkan ke APP_URL", 'HTTP '.$page->status().' '.$page->header('Location').' (cek public/.htaccess)');
+                $servedByUs = str_starts_with((string) $page->header('Location'), $base.'/')
+                    || str_contains(implode(';', $page->toPsrResponse()->getHeader('Set-Cookie')), 'XSRF-TOKEN=');
+                $this->expect(! $servedByUs, "{$alt} dilayani SIMTAD, bukan Ikhtibar",
+                    'HTTP '.$page->status().' '.$page->header('Location').' (cek aturan simtad.or.id di public/.htaccess)');
             }
         } catch (Throwable $e) {
             $this->expect(false, 'Cek HTTP dari luar', 'gagal: '.$e->getMessage());

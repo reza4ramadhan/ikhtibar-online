@@ -73,8 +73,8 @@ return [
 
     'display_timezone' => env('APP_DISPLAY_TIMEZONE', 'Asia/Makassar'),
 
-    // Alamat lain yang juga menjangkau folder publik aplikasi (mis. https://simtad.or.id/ikhtibar-web).
-    // Hanya untuk `ikhtibar:check --http`: harus mengalihkan ke APP_URL dan tidak membuka .env.
+    // Alamat lain yang juga menjangkau folder publik aplikasi (mis. https://simtad.or.id/ujian).
+    // Hanya untuk `ikhtibar:check --http`: tidak boleh dilayani Ikhtibar dan tidak membuka .env (DECISIONS #35).
     'alt_urls' => array_values(array_filter(array_map('trim', explode(',', (string) env('APP_ALT_URLS', ''))))),
 
     /*

@@ -19,12 +19,13 @@
 
     RewriteEngine On
 
-    # Folder subdomain (public_html/ikhtibar-web) juga terjangkau lewat simtad.or.id/ikhtibar-web/.
-    # Alihkan ke satu alamat resmi supaya cookie dan URL konsisten (DECISIONS #22, #34).
-    # Aturan ini menangkap semua path di folder itu, jadi nama folder tidak boleh sama dengan
-    # awalan URL SIMTAD (dulu public_html/ujian menutupi simtad.or.id/ujian/ziyadah dst.).
+    # Folder subdomain public_html/ujian juga terjangkau lewat simtad.or.id/ujian/, dan /ujian/...
+    # adalah rute modul ujian SIMTAD (mis. /ujian/ziyadah). Karena folder ini ada, .htaccess SIMTAD
+    # tidak meneruskan /ujian/... ke aplikasinya, jadi di sini request untuk host simtad.or.id
+    # dikembalikan ke front controller SIMTAD (CodeIgniter, PHP 7.4). Ikhtibar hanya melayani
+    # ujian.simtad.or.id, dan file di folder ini tidak terbuka lewat simtad.or.id (DECISIONS #35).
     RewriteCond %{HTTP_HOST} ^(www\.)?simtad\.or\.id$ [NC]
-    RewriteRule ^(.*)$ https://ujian.simtad.or.id/$1 [R=301,L]
+    RewriteRule ^(.*)$ /index.php/ujian/$1 [L]
 
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
