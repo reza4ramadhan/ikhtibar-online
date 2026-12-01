@@ -98,13 +98,13 @@ Urutan yang dijalankan skrip:
 1. Menolak kalau ada perubahan yang belum di-commit.
 2. Menjalankan seluruh test.
 3. Build aset Vite.
-4. **Menolak deploy kalau ada ujian di lobi atau sedang berjalan** (`ikhtibar:check --before-deploy`, yang hanya memeriksa hal ini).
+4. **Menolak deploy kalau ada ujian sedang berjalan (Dibuka) atau ada siswa di lobi** (`ikhtibar:check --before-deploy`, yang hanya memeriksa hal ini). Lobi yang belum dimasuki siswa tidak menghalangi deploy (DECISIONS #39).
 5. Mengirim isi commit lewat rsync. `.env`, `storage/`, dan `vendor/` di server tidak disentuh.
 6. Di server: `artisan down` → `composer install --no-dev` → `migrate --force` → `optimize` → salin `public/` ke folder web → `artisan up`.
 7. Menjalankan `ikhtibar:check --http`.
 
 Aturan:
-- **Jangan deploy saat ada ujian.** `FORCE=1` hanya untuk keadaan darurat, setelah memastikan tidak ada siswa yang sedang mengerjakan.
+- **Jangan deploy saat ada ujian.** Lobi kosong (ujian Siap tanpa siswa) boleh. `FORCE=1` hanya untuk keadaan darurat, setelah memastikan tidak ada siswa yang sedang mengerjakan.
 - Ambil backup manual sebelum rilis yang berisi migrasi: `php artisan ikhtibar:backup --label=sebelum-rilis`.
 - Jangan pernah menjalankan `migrate:fresh`, `db:wipe`, atau `key:generate` di produksi.
 - Gladi tanpa server: `DRY_RUN=/tmp/rilis scripts/deploy.sh` menyiapkan paket rilis di folder itu.

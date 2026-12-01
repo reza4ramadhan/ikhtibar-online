@@ -230,6 +230,11 @@ Pengguna melaporkan teks Arab berkurung tampil `)لاَ يَنْظُرُ الل�
 Penyebabnya, `@fontsource/amiri/arabic-400.css` tidak memiliki `unicode-range`, sehingga file subset Arab dipakai untuk semua karakter. Subset itu memuat `(` tetapi tidak memuat `)`, `[ ]`, `{ }`, sehingga di baris RTL `(` dan `)` dibentuk menjadi glyph yang sama (diperiksa dengan fontTools/HarfBuzz dan Chrome).
 Perbaikan: `exam.css` dan tema guru mengimpor `@fontsource/amiri/400.css` dari paket yang sama, yang membagi Amiri ke subset Arab, Latin, dan Latin-ext dengan `unicode-range`. Kurung diambil dari subset Latin, yang punya kedua kurung dan dicerminkan dengan benar. Subset Latin (±20 kB) hanya diunduh kalau halaman memuat karakter Latin di teks Arab. Usulan alternatif (font kurung terpisah lewat `local()`) tidak dipakai karena bergantung pada font yang terpasang di HP siswa. Test di `PrototypeAlignmentTest` mencegah impor lama kembali.
 
+### #39 — Lobi tanpa siswa tidak menghalangi deploy
+**Status:** Diterima (2026-12-02), melonggarkan pemeriksaan deploy di #21
+Atas keputusan pengguna. Ujian sering dibuka lobinya jauh sebelum dimulai, dan pemeriksaan lama menolak deploy selama ada ujian berstatus Siap. `ikhtibar:check --before-deploy` kini hanya menolak kalau ada ujian **Dibuka**, atau ujian **Siap yang sudah punya sesi siswa** (siswa menunggu di lobi). Lobi kosong ditampilkan sebagai baris "Lobi kosong (boleh deploy)".
+Risiko yang diterima: siswa yang sedang mengetik kode atau memilih nama tepat saat deploy melihat halaman pemeliharaan sebentar (±1 menit) dan perlu mencoba lagi; belum ada sesi yang terputus.
+
 ---
 
 ## Pertanyaan terbuka

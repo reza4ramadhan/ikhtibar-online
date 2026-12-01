@@ -153,12 +153,25 @@ class ProductionCheck extends Command
 
     private function checkExams(): void
     {
-        $running = Exam::query()->whereIn('status', [ExamStatus::Ready, ExamStatus::Open])->pluck('title');
-        $detail = $running->isEmpty() ? '' : 'sedang berjalan: '.$running->implode(', ');
-        if ($this->option('before-deploy')) {
-            $this->expect($running->isEmpty(), 'Tidak ada ujian berjalan', $detail.' (jangan deploy saat ujian)');
-        } else {
+        $running = Exam::query()->whereIn('status', [ExamStatus::Ready, ExamStatus::Open])->withCount('sessions')->get();
+        $detail = $running->isEmpty() ? '' : 'sedang berjalan: '.$running->pluck('title')->implode(', ');
+        if (! $this->option('before-deploy')) {
             $this->warnUnless($running->isEmpty(), 'Tidak ada ujian berjalan', $detail);
+
+            return;
+        }
+
+        // Lobi tanpa siswa tidak menghalangi deploy (DECISIONS #39): ujian Dibuka selalu menghalangi,
+        // ujian Siap hanya kalau sudah ada siswa yang masuk dan menunggu.
+        $blocking = $running->filter(fn (Exam $e) => $e->status === ExamStatus::Open || $e->sessions_count > 0);
+        $this->expect(
+            $blocking->isEmpty(),
+            'Tidak ada ujian berjalan',
+            'sedang berjalan atau ada siswa di lobi: '.$blocking->pluck('title')->implode(', ').' (jangan deploy saat ujian)',
+        );
+        $idle = $running->diff($blocking);
+        if ($idle->isNotEmpty()) {
+            $this->rows[] = ['·', 'Lobi kosong (boleh deploy)', $idle->pluck('title')->implode(', ')];
         }
     }
 

@@ -4,6 +4,7 @@ use App\Console\Commands\ProductionCheck;
 use App\Enums\UserRole;
 use App\Models\Exam;
 use App\Models\User;
+use App\Services\ExamLifecycle;
 use Illuminate\Http\Client\Request;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Cache;
@@ -55,12 +56,29 @@ describe('ikhtibar:check', function () {
         'dijawab Laravel Ikhtibar' => [200, ['Set-Cookie' => 'XSRF-TOKEN=abc; path=/; secure'], false],
     ]);
 
-    it('menolak deploy saat ada ujian berjalan', function () {
-        Exam::factory()->ready()->create(['exam_label' => 'UTS']);
+    it('menolak deploy saat ujian dibuka', function () {
+        Exam::factory()->open()->create(['exam_label' => 'UTS']);
 
         $this->artisan('ikhtibar:check --before-deploy')
             ->expectsOutputToContain('jangan deploy saat ujian')
             ->assertFailed();
+    });
+
+    it('menolak deploy kalau ada siswa menunggu di lobi (DECISIONS #39)', function () {
+        [$exam, $student] = readyExamWithStudent();
+        app(ExamLifecycle::class)->join($exam, $student);
+
+        $this->artisan('ikhtibar:check --before-deploy')
+            ->expectsOutputToContain('jangan deploy saat ujian')
+            ->assertFailed();
+    });
+
+    it('lobi tanpa siswa tidak menghalangi deploy (DECISIONS #39)', function () {
+        Exam::factory()->ready()->create(['exam_label' => 'UTS']);
+
+        $this->artisan('ikhtibar:check --before-deploy')
+            ->expectsOutputToContain('Lobi kosong (boleh deploy)')
+            ->assertSuccessful();
     });
 });
 
