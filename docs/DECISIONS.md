@@ -111,9 +111,96 @@ Server butuh **PHP 8.4.1+** (bukan 8.3 seperti tertulis sebelumnya). Backup tere
 Pemeriksaan konfigurasi dikumpulkan di `php artisan ikhtibar:check`, dan admin pertama dibuat dengan `php artisan ikhtibar:make-admin`. Seluruh langkah server sudah digladikan secara lokal (paket rilis tanpa dependency dev, `.env` produksi, MySQL): gladi ini menemukan dan memperbaiki satu bug (tanda cron disimpan sebagai objek, padahal cache produksi menolak objek).
 
 ### #22 — Subdomain `ujian.simtad.or.id`; folder subdomain = symlink ke `~/ikhtibar/public`
-**Status:** Diterima (2026-11-23)
-Subdomain sudah dibuat di hPanel akun SIMTAD dengan folder bawaan `~/domains/simtad.or.id/public_html/ujian`. Folder itu juga terjangkau lewat `simtad.or.id/ujian/`, jadi **kode Laravel tidak boleh ditaruh di sana**. Kode aplikasi di `~/ikhtibar` (#21, di luar `public_html`), dan folder `public_html/ujian` diganti symlink ke `~/ikhtibar/public`. Kalau server tidak mengizinkan symlink, alternatifnya folder itu hanya berisi isi `public/` dengan path di `index.php` disesuaikan (skrip deploy perlu diubah).
+**Status:** Diterima (2026-11-23); nama folder `public_html/ujian` **diganti oleh #34**
+Subdomain sudah dibuat di hPanel akun SIMTAD dengan folder bawaan `~/domains/simtad.or.id/public_html/ujian`. Folder itu juga terjangkau lewat `simtad.or.id/ujian/`, jadi **kode Laravel tidak boleh ditaruh di sana**. Kode aplikasi di `~/ikhtibar` (#21, di luar `public_html`). Rencana awal: folder `public_html/ujian` diganti symlink ke `~/ikhtibar/public`. Pada deploy pertama (2026-11-23) **Hostinger tidak mengikuti symlink itu (404)**, jadi dipakai alternatifnya: folder `public_html/ujian` berisi **salinan `public/`** yang diperbarui `scripts/deploy.sh` (`DEPLOY_PUBLIC_DIR`) di setiap deploy, dengan `index.php` yang menunjuk ke `~/ikhtibar` lewat path absolut. Skrip menolak `DEPLOY_PUBLIC_DIR` yang bukan tepat satu subfolder di dalam `public_html`, supaya file SIMTAD tidak tersentuh.
 Akses lewat `simtad.or.id/ujian/…` dialihkan (301) ke `https://ujian.simtad.or.id/…` oleh `public/.htaccess`, supaya cookie dan URL selalu memakai satu alamat. `php artisan ikhtibar:check --http` juga memeriksa alamat kedua itu (`APP_ALT_URLS`): `.env` harus 404/403 dari kedua alamat. SSL subdomain perlu dicek di hPanel.
+**PHP:** SIMTAD berjalan di PHP 7.4, dan versi PHP di hPanel berlaku untuk situs utama, jadi tidak diubah. Atas saran support Hostinger, `ujian.simtad.or.id` memakai PHP 8.4 lewat `SetHandler application/x-lsphp84` di `public/.htaccess`, dibungkus `<IfModule LiteSpeed>` supaya di server lain kode PHP tidak terkirim mentah. Batas upload dan memori juga diatur di blok yang sama. CLI, composer, dan cron memakai path lengkap PHP 8.4 (`DEPLOY_PHP`). Catatan: PHP 7.4 untuk SIMTAD sudah tidak mendapat pembaruan keamanan, dan berbagi akun dengan Ikhtibar (SECURITY §10); menaikkannya dijadwalkan terpisah.
+
+### #23 — Layar penuh di semua perangkat yang mendukung, termasuk HP
+**Status:** Diterima (2026-11-23), mengganti "layar penuh hanya di desktop" di GUIDE §6
+Uji coba di HP Samsung A13 menunjukkan layar penuh tidak pernah diminta di HP, karena kode hanya memintanya di perangkat bermouse. Atas permintaan pengguna, layar penuh kini diminta di semua perangkat yang mendukung (Chrome/Samsung Internet di Android, laptop, iPad); iPhone tidak mendukung layar penuh untuk halaman web, jadi di sana hanya pemicu kunci lain yang berlaku.
+- Browser hanya mengizinkan layar penuh dari klik siswa, jadi layar penuh diminta pada klik "Mulai ujian", bukan saat pengawas memulai.
+- **Soal hanya tampil selama layar penuh aktif.** Kalau browser menolak, atau siswa baru dibuka kuncinya, tampil layar "Masuk layar penuh" (soal tersembunyi, waktu tetap berjalan). Sebelumnya penolakan diabaikan, sehingga ujian bisa berjalan tanpa layar penuh dan pemicu `fullscreen_exit` tidak pernah aktif.
+- Keluar dari layar penuh mengunci ujian di semua perangkat (termasuk tombol Back di Android). False positive tetap bisa diterima karena pengawas ada di ruangan (#2).
+- Ditambah dukungan `webkitRequestFullscreen` untuk Safari lama.
+Diuji di Chrome (laptop dan emulasi Galaxy): mulai → layar penuh; keluar → terkunci dan dilaporkan; dibuka pengawas → "Kunci sudah dibuka pengawas" → klik → layar penuh lagi; penolakan browser → layar "Masuk layar penuh". Perlu dicoba sekali di HP Android sungguhan.
+
+### #24 — MFA opsional per akun pengajar
+**Status:** Diterima (2026-11-23), melonggarkan SECURITY §3 untuk pengajar
+Pengguna meminta opsi menonaktifkan MFA karena memasukkan kode setiap login merepotkan; bentuk yang dipilih adalah **opsional per akun**, bukan global.
+- Hanya admin, dari menu Akun guru: **Nonaktifkan MFA** (alasan wajib) dan **Wajibkan MFA**. Keduanya tercatat di audit log (`user.mfa_disabled`, `user.mfa_required`); reset MFA kini juga tercatat (`user.mfa_reset`).
+- Hanya untuk akun **pengajar**. Akun **admin selalu wajib MFA** (`User::requiresMfa()`), karena admin bisa mengubah semua ujian dan nilai.
+- Menonaktifkan MFA juga menghapus autentikator akun itu, supaya kode benar-benar tidak diminta lagi. Pengajar tetap bisa mengaktifkannya sendiri dari Profil.
+- Teknis: panel tetap `isRequired: true`; middleware penegaknya diganti `EnsureMfaWhenRequired` yang melewati akun dengan `mfa_required = false`. Rute di luar tata letak panel (pratinjau, lembar jawaban) memakai middleware yang sama.
+Risiko yang diterima: kata sandi pengajar tanpa MFA yang bocor cukup untuk membuka soal dan mengubah kunci atau nilai ujian yang ia pegang (SECURITY §2 baris 5). Mitigasi: hanya akun tertentu, beralasan, tercatat, dan ditandai "Tidak wajib" di daftar akun serta di `ikhtibar:check`.
+
+### #25 — Tampilan S-01 (masuk ujian) berilustrasi
+**Status:** Diterima (2026-11-25), mengganti tampilan S-01 di canvas
+Gambar acuan dari pengguna, lalu pengguna memilih **desain A ("Enam kotak")** dari pratinjau: ilustrasi tinta, pena bulu, dan kitab di kiri; formulir rata kiri tanpa kartu di kanan; kode ditampilkan dalam enam kotak; lalu bintang delapan dan kutipan "Ujian bukan sekadar mengukur…". Di layar ≤ 900px ilustrasi tidak ditampilkan (dan tidak diunduh).
+Enam kotak hanya tampilan di atas **satu input asli** (`Alpine.data('codeEntry')`), supaya tempel, pembaca layar, dan papan ketik HP tetap bekerja; tanpa JavaScript yang tampil input biasa. Ilustrasi (`public/images/masuk-ilustrasi.webp`) dipotong dari gambar acuan. Tidak ada style inline (CSP). Layar siswa lain tidak berubah.
+
+### #26 — G-08: detail siswa di panel kanan, tanpa pindah halaman
+**Status:** Diterima (2026-11-27)
+Atas permintaan pengguna, klik nama siswa di Monitoring/Lobi (G-08) menampilkan detailnya di kolom kanan, di bawah kartu kode ujian: status, progres, sisa waktu, aksi (Buka kunci, +5/+10 menit, Paksa kumpul, Reset sesi), dan log kejadian G-09. Pengawas tetap melihat seluruh daftar, dan panel ikut diperbarui oleh polling 5 detik. Kolom kanan menempel (sticky) saat daftar digulir; di layar sempit panel berada di bawah tabel dan halaman digulir ke sana. Menu ⋯ → Detail membuka panel yang sama; halaman G-09 penuh tetap ada lewat tautan "Buka di halaman penuh". Sesi yang dipilih tersimpan di URL (`?siswa=`) dan selalu dicari lewat ujian itu (cegah IDOR).
+Prototype tidak punya frame untuk panel ini, jadi tampilannya memakai komponen G-09 yang ada.
+Konsekuensi: setiap klik nama adalah request Livewire, jadi batas G-08 dinaikkan dari 30 ke **60/menit** per user (SECURITY §9); polling sendiri 12/menit. G-09 tetap 30/menit.
+
+### #27 — Build aset menarget browser lama (Chrome 87 / Safari 14)
+**Status:** Diterima (2026-11-27)
+Seorang siswa melihat halaman ujian dua kolom di HP: kolom soal selebar satu huruf dan navigasi soal menutupinya. Penyebabnya, Vite 8 secara default menulis CSS untuk browser modern (Chrome 111+), sehingga `@media (max-width: 900px)` menjadi `@media (width<=900px)`. Browser sebelum Chrome 104 (termasuk WebView dan Samsung Internet lama) mengabaikan seluruh blok itu dan memakai tata letak laptop.
+`vite.config.js` kini menetapkan `build.target`/`build.cssTarget` ke Chrome 87, Edge 88, Firefox 78, Safari 14 (ES2020). CSS ditulis ulang ke `min-width`/`max-width` dan diberi fallback. Konsekuensi: CSS panel guru naik dari ±75 kB menjadi ±85 kB (gzip); CSS halaman siswa praktis tidak berubah.
+
+### #28 — S-01: beri tahu siswa kalau browser tidak menyimpan cookie
+**Status:** Diterima (2026-11-27)
+Pada ujian 2026-11-27 beberapa siswa memasukkan kode yang benar, lalu kembali ke halaman masuk dengan kode kosong dan tanpa pesan. Data sesi di server menunjukkan browser mereka tidak pernah mengirim balik cookie sesi: setiap request menjadi sesi baru. Laravel 13 tetap menerima formulir itu (CSRF lolos lewat `Sec-Fetch-Site: same-origin`), tetapi ujian yang dicatat di sesi dan pesan errornya hilang di request berikutnya. Penyebab di perangkat (pengaturan cookie, browser turunan Chrome, penghemat data) tidak terlihat dari server.
+Karena identitas siswa memang bergantung pada cookie (`device_token`, SECURITY §5), alurnya tidak diubah menjadi tanpa cookie. Yang ditambahkan:
+- `POST /masuk` dengan token formulir yang tidak cocok dengan sesi dialihkan ke `/masuk?cek=cookie`. Pesannya dibawa lewat URL karena pesan di sesi tidak akan sampai. Halaman yang dibiarkan terbuka melewati masa sesi juga kena, dan cukup menekan Masuk sekali lagi.
+- Halaman masuk juga menampilkan pesan yang sama sejak awal kalau `navigator.cookieEnabled` bernilai false.
+- Kejadian ini dicatat di log (`exam.entry_without_session_cookie`, level warning, berisi IP dan user agent; tanpa kode ujian).
+
+### #29 — Halaman ujian: klik kanan, tahan lama, seleksi, dan salin dimatikan
+**Status:** Diterima (2026-11-27)
+Atas permintaan pengguna. Di HP, tahan lama pada teks soal memunculkan menu Salin/Bagikan/Telusuri dengan Google, dan pada gambar memunculkan Google Lens. Memilihnya memang memindahkan siswa ke aplikasi lain (ujian terkunci), tetapi lebih baik menunya tidak muncul.
+Di S-04 (dan Pratinjau G-07 supaya tetap persis), pembungkus komponen diberi kelas `.no-copy` (`user-select: none`, `-webkit-touch-callout: none`, gambar tidak bisa diseret), dan `guardContent()` di `resources/js/exam.js` membatalkan `contextmenu`, `copy`, `cut`, `paste`, `dragstart`, `selectstart`. Kolom isian (alasan "Minta dibuka") dikecualikan. Opsi jawaban berupa tombol, jadi menjawab tidak terganggu.
+Tidak bisa dicegah halaman web dan tetap jadi urusan pengawas (SECURITY §2): panel notifikasi Android, Circle to Search/Asisten, screenshot, DevTools di laptop. Saran untuk pengawas: Sematkan aplikasi (App pinning) dan mode Jangan Ganggu di HP siswa.
+
+### #30 — G-08 di HP: daftar "Perlu tindakan" dengan alasan kunci
+**Status:** Diterima (2026-11-27)
+Atas permintaan pengguna, Monitoring di layar < 768px dioptimalkan untuk pengawas yang memegang HP. Desktop tidak berubah (tabel yang sama di 768px ke atas).
+- Tabel diganti daftar khusus HP (`resources/views/filament/exams/partials/monitor-mobile.blade.php`). Di atas: **Perlu tindakan**, satu kartu per siswa terkunci/minta pindah perangkat, berisi jenis kejadian ("keluar karena: keluar layar penuh"), pesan siswa dari S-05 (atau "Siswa belum menulis alasan"), sisa waktu, progres, jumlah kunci, dan tombol **Buka kunci** besar + "+5" (atau Izinkan/Tolak). Di bawah: siswa lain, ketuk untuk panel detail (+10 menit, Paksa kumpul, Reset sesi, log).
+- Jenis kejadian dan pesan diambil dari `lock_events` yang belum dibuka (satu query tambahan untuk sesi terkunci saja).
+- Kartu statistik di HP dibuat 2×2 mendatar (label kiri, angka kanan), karena empat sejajar terlalu sempit untuk label seperti "Mengerjakan" di HP 360px. Tombol ✕ panel detail di HP menggulir kembali ke daftar.
+- Aturan tampil daftar HP ditulis di dalam media query karena aturan tema berada di luar `@layer` dan mengalahkan `md:hidden`.
+
+### #31 — G-02: klik baris ujian mengikuti statusnya
+**Status:** Diterima (2026-11-27)
+Atas permintaan pengguna. Sebelumnya klik baris di tabel Ujian selalu membuka editor. Kini: **Draf** → editor (1. Info), **Siap/Dibuka** → Lobi/Monitoring (G-08), **Ditutup/Diarsipkan** → Hasil (G-10). Tujuannya sama dengan tombol utama di kolom Aksi. Kalau pengguna tidak berhak atas halaman tujuan (mis. pengawas yang bukan pembuat pada draf), klik jatuh ke editor bila boleh mengedit, atau baris tidak bisa diklik. Logika di `ExamsTable::recordUrl()`.
+
+### #32 — Peran Pengawas Umum (`pengawas`)
+**Status:** Diterima (2026-11-29), melonggarkan SECURITY §3 dan §4 untuk peran ini
+Atas permintaan pengguna: satu jenis akun guru yang bisa mengawasi semua ujian tanpa harus ditambahkan sebagai pengawas di tiap ujian, dan login tanpa MFA. Dipilih peran ketiga (bukan bendera di akun pengajar) supaya aturan pengajar tidak berubah.
+- **Melihat dan mengawasi semua ujian yang bukan draf** (Siap, Dibuka, Ditutup, Diarsipkan): lobi/monitoring, mulai ujian, buka kunci, tambah waktu, paksa kumpul, reset sesi, tutup pintu masuk, **akhiri ujian**, lihat hasil dan ekspor. Soal ujian orang lain hanya dibaca lewat Pratinjau G-07. Teknis: `ExamPolicy::view` (dan `supervise`) + `ExamResource::getEloquentQuery()`.
+- **Draf milik orang lain tidak terlihat** (mitigasi yang dipilih pengguna): soal baru bisa dibuka Pengawas Umum setelah pembuatnya membuka lobi, yaitu di hari ujian. Ini membatasi kebocoran soal jauh sebelum ujian kalau kata sandi akun ini bocor.
+- **Mengedit hanya ujian buatannya sendiri** (`ExamPolicy::update` tidak berubah): bisa membuat ujian dan soalnya (G-04–G-06), membuka lobi, merilis hasil, Perbaiki nilai/kunci, seperti pengajar. Buka lobi, Kembalikan ke Draf, Buka ulang, Rilis, dan Perbaiki nilai/kunci ujian orang lain tetap tertutup. Admin bisa menjadikannya pengampu ujian.
+- **Tidak mengelola kelas dan siswa** (G-03 tersembunyi; `CohortPolicy`, `StudentPolicy`). Kelas peserta tetap bisa dipilih saat membuat ujian.
+- **MFA:** bawaannya tidak diwajibkan. Saat admin membuat akun Pengawas Umum atau mengganti peran akun menjadi Pengawas Umum, `mfa_required` = false, autentikator dihapus, dan tercatat `user.mfa_disabled`. Admin bisa memakai "Wajibkan MFA" / "Nonaktifkan MFA" seperti pada pengajar (#24). Mengganti peran mengembalikan kewajiban MFA ke bawaan peran baru (pengajar/admin: wajib). Pembuatan akun (`user.created`) dan pergantian peran (`user.role_changed`) kini tercatat di audit log (SECURITY §7).
+- Gambar soal kini juga tampil untuk akun yang MFA-nya tidak diwajibkan (sebelumnya selalu butuh MFA, sehingga gambar tidak tampil untuk pengajar #24).
+Risiko yang diterima: kata sandi Pengawas Umum yang bocor cukup untuk membaca soal semua ujian yang lobinya sedang dibuka dan mengakhiri ujian apa pun yang sedang berjalan. Mitigasi: draf tidak terlihat, akun dibuat hanya oleh admin dan ditandai "Tidak wajib" di daftar akun serta di `ikhtibar:check`, semua aksi pengawasan tercatat di `lock_events`/audit log.
+
+### #33 — S-01: tautan "Masuk sebagai guru"
+**Status:** Diterima (2026-11-29), tambahan pada tampilan S-01 (#25)
+Atas permintaan pengguna. Di bawah tombol Masuk ada baris "Guru atau pengawas? **Masuk sebagai guru**" yang menuju `/guru`: guru yang belum login diarahkan ke halaman login panel, yang sudah login langsung ke panel. Sebelumnya guru harus mengetik `/guru` sendiri.
+Canvas S-01 tidak punya elemen ini, jadi tampilannya memakai gaya tautan halaman siswa (warna sage, tebal), rata kiri seperti formulirnya, dengan area sentuh minimal 44px. Tidak ada data baru yang terbuka di halaman siswa.
+
+### #34 — Folder subdomain `public_html/ikhtibar-web`, bukan `public_html/ujian`
+**Status:** Diterima (2026-12-01), mengganti nama folder di #22
+Menu SIMTAD "Ujian Tahfidz" (`simtad.or.id/ujian/ziyadah`) dan "Ujian Kenaikan Jilid/Juz" (`/ujian/kenaikanjilid`) terlempar ke `ujian.simtad.or.id/ziyadah` dan berakhir 404. Penyebabnya, folder bawaan subdomain `public_html/ujian` bernama sama dengan awalan URL modul ujian SIMTAD:
+- `.htaccess` SIMTAD hanya meneruskan request ke aplikasinya kalau folder dengan nama itu tidak ada, jadi semua `/ujian/...` masuk ke folder Ikhtibar;
+- di sana aturan pengalihan dari #22 (`simtad.or.id/...` → `ujian.simtad.or.id/...`, 301) melempar pengunjung ke Ikhtibar.
+Waktu #22 diputuskan, `simtad.or.id/ujian/` dianggap hanya jalan pintas ke folder subdomain; awalan URL SIMTAD tidak diperiksa.
+Perbaikan: subdomain dibuat ulang dengan custom folder `public_html/ikhtibar-web` (nama yang tidak dipakai SIMTAD), `DEPLOY_PUBLIC_DIR` dan `APP_ALT_URLS` ikut diganti, lalu folder lama dipindah ke luar `public_html`. Alamat Ikhtibar tetap `ujian.simtad.or.id`. `.htaccess` utama SIMTAD tidak diubah, supaya aplikasi yang sedang dipakai tidak ikut berisiko. Aturan pengalihan tetap dipakai untuk `simtad.or.id/ikhtibar-web/`. Langkahnya di `docs/DEPLOY.md` §F.
+Folder subdomain di luar `public_html` (saran awal) tidak dipilih: custom folder subdomain Hostinger berada di dalam `public_html` **(cek)**, dan symlink ke luar tidak diikuti (#22).
+Konsekuensi: pengalihan lama berstatus 301, jadi browser yang pernah membukanya bisa menyimpan pengalihan itu sampai cache dibersihkan.
 
 ---
 

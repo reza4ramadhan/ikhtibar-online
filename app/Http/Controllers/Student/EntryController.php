@@ -78,6 +78,17 @@ class EntryController extends Controller
 
     public function submitCode(Request $request): RedirectResponse
     {
+        // Browser yang tidak mengirim balik cookie sesi tetap lolos CSRF (Sec-Fetch-Site: same-origin),
+        // tetapi kode yang dicatat di sesi akan hilang di langkah berikutnya dan siswa kembali ke
+        // halaman kosong. Token formulir yang tidak cocok dengan sesi berarti cookie sesi hilang
+        // (diblokir browser, atau halaman dibiarkan terbuka melewati masa sesi): beri tahu dengan
+        // jelas lewat URL, karena pesan di sesi pun tidak akan sampai (DECISIONS #28).
+        if ($request->filled('_token') && ! hash_equals((string) $request->session()->token(), (string) $request->input('_token'))) {
+            Log::warning('exam.entry_without_session_cookie', ['ip' => $request->ip(), 'user_agent' => $request->userAgent()]);
+
+            return redirect()->route('student.enter', ['cek' => 'cookie']);
+        }
+
         $data = $request->validate(['code' => ['required', 'string', 'max:12']], [
             'code.required' => 'Masukkan kode ujian.',
         ]);

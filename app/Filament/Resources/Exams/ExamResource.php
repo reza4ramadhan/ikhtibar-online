@@ -77,7 +77,7 @@ class ExamResource extends Resource
         return ExamsTable::configure($table);
     }
 
-    /** Pengajar hanya melihat ujian yang ia buat atau awasi (SECURITY §4). */
+    /** Pengajar hanya melihat ujian yang ia buat atau awasi (SECURITY §4); Pengawas Umum lihat ExamPolicy. */
     public static function getEloquentQuery(): Builder
     {
         /** @var User $user */
@@ -89,8 +89,14 @@ class ExamResource extends Resource
         }
 
         // Subquery biasa (tanpa closure Eloquent): Filament juga memakai query ini untuk ringkasan tabel.
-        return $query->whereIn('exams.id', DB::table('exams')->select('id')->where('created_by', $user->id)
-            ->union(DB::table('exam_supervisors')->select('exam_id')->where('user_id', $user->id)));
+        $ids = DB::table('exams')->select('id')->where('created_by', $user->id)
+            ->union(DB::table('exam_supervisors')->select('exam_id')->where('user_id', $user->id));
+        // Pengawas Umum: juga semua ujian yang lobinya sudah dibuka (ExamPolicy::view, DECISIONS #32).
+        if ($user->isPengawas()) {
+            $ids->union(DB::table('exams')->select('id')->where('status', '!=', ExamStatus::Draft->value));
+        }
+
+        return $query->whereIn('exams.id', $ids);
     }
 
     public static function getPages(): array

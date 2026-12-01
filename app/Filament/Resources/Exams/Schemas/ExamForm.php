@@ -32,7 +32,7 @@ class ExamForm
                         ->options(fn () => User::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'))
                         ->default(fn () => auth()->id())
                         ->required()
-                        // Hanya admin yang menetapkan pengampu lain; pengajar selalu dirinya sendiri.
+                        // Hanya admin yang menetapkan pengampu lain; pengajar/pengawas selalu dirinya sendiri.
                         ->disabled(fn () => ! auth()->user()?->isAdmin())
                         ->dehydrated(fn () => (bool) auth()->user()?->isAdmin()),
                     Select::make('cohort_id')->label('Kelas peserta')->relationship('cohort', 'name')
@@ -52,13 +52,13 @@ class ExamForm
         return $record !== null && ! $record->status->questionsEditable();
     }
 
-    /** Pengampu hanya boleh diganti admin, dan hanya ke akun pengajar/admin aktif. */
+    /** Pengampu hanya boleh diganti admin, dan hanya ke akun guru aktif (termasuk Pengawas Umum). */
     public static function applyOwner(Exam $exam, array $data): void
     {
         $id = $data['created_by'] ?? null;
         if ($id && auth()->user()?->isAdmin()
             && User::query()->whereKey($id)->where('is_active', true)
-                ->whereIn('role', [UserRole::Admin, UserRole::Pengajar])->exists()) {
+                ->whereIn('role', [UserRole::Admin, UserRole::Pengajar, UserRole::Pengawas])->exists()) {
             $exam->created_by = (int) $id;
         }
     }

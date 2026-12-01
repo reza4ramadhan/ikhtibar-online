@@ -8,6 +8,8 @@ use App\Models\User;
 
 /**
  * Pengajar hanya melihat ujian yang ia buat atau awasi; admin semua (SECURITY §4).
+ * Pengawas Umum melihat dan mengawasi semua ujian yang lobinya sudah dibuka, tapi hanya
+ * mengedit ujian buatannya sendiri; draf milik orang lain tidak terlihat (DECISIONS #32).
  * Aksi pengawasan (mulai, tambah waktu, akhiri) memakai `supervise`.
  */
 class ExamPolicy
@@ -19,7 +21,9 @@ class ExamPolicy
 
     public function view(User $user, Exam $exam): bool
     {
-        return $user->isAdmin() || $exam->isSupervisedBy($user);
+        return $user->isAdmin()
+            || ($user->isPengawas() && $exam->status !== ExamStatus::Draft)
+            || $exam->isSupervisedBy($user);
     }
 
     public function create(User $user): bool

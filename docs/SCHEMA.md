@@ -29,8 +29,9 @@ Lihat `docs/DECISIONS.md` #10–#12 untuk alasan model ini (siswa tanpa akun, lo
 | name | string | |
 | email | string, unique | Dipakai untuk login (G-01) |
 | password | string | |
-| role | enum `admin`,`pengajar` | index |
+| role | enum `admin`,`pengajar`,`pengawas` | index (`pengawas` = Pengawas Umum, DECISIONS #32) |
 | is_active | boolean, default true | |
+| mfa_required | boolean, default true | Tidak fillable. `false` = MFA tidak wajib (hanya pengajar, diatur admin; DECISIONS #24). Admin selalu wajib MFA |
 | last_login_at | timestamp, nullable | |
 
 Kolom MFA (MFA bawaan Filament, SECURITY §3): `app_authentication_secret` (text, nullable, terenkripsi) dan `app_authentication_recovery_codes` (text, nullable, terenkripsi).

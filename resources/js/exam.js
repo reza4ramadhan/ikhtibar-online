@@ -15,6 +15,32 @@ const SAVE_DEBOUNCE_MS = 800;
 const MAX_BACKOFF_MS = 30000;
 const CRITICAL_SECONDS = 5 * 60;
 
+// ---- layar penuh (GUIDE §6, DECISIONS #23) -------------------------------------
+// Semua perangkat yang mendukung (laptop, Android, iPad). iPhone tidak mendukung layar penuh
+// untuk halaman web; di sana hanya pemicu kunci lain yang berlaku.
+function fullscreenSupported() {
+    const el = document.documentElement;
+    return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled)
+        && !!(el.requestFullscreen || el.webkitRequestFullscreen);
+}
+
+function fullscreenElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+
+/** Harus dipanggil langsung dari klik siswa (aturan browser). Hasilnya selalu Promise. */
+function requestFullscreen() {
+    const el = document.documentElement;
+    try {
+        const result = el.requestFullscreen
+            ? el.requestFullscreen({ navigationUI: 'hide' })
+            : el.webkitRequestFullscreen();
+        return Promise.resolve(result);
+    } catch (e) {
+        return Promise.reject(e);
+    }
+}
+
 function csrfToken() {
     return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
 }
@@ -53,6 +79,20 @@ function writeStore(key, value) {
     } catch {
         // Penyimpanan penuh/diblokir: jawaban tetap dikirim ke server.
     }
+}
+
+/**
+ * Klik kanan, tahan lama (menu Salin/Telusuri/Google Lens), seleksi, salin/potong/tempel, dan seret
+ * dimatikan di halaman ujian (DECISIONS #29). Kolom isian (alasan "Minta dibuka") dikecualikan.
+ * Pelengkap CSS .no-copy; fitur sistem (Circle to Search, screenshot) tetap di luar jangkauan halaman web.
+ */
+const isEditable = (target) => target instanceof Element && !!target.closest('input, textarea, [contenteditable="true"]');
+function guardContent(root) {
+    ['contextmenu', 'copy', 'cut', 'paste', 'dragstart', 'selectstart'].forEach((name) => {
+        root.addEventListener(name, (event) => {
+            if (!isEditable(event.target)) event.preventDefault();
+        });
+    });
 }
 
 Alpine.data('pickName', () => ({
@@ -112,6 +152,8 @@ Alpine.data('examApp', () => ({
     resumeNeeded: false,
     blurTimer: null,
     wasFullscreen: false,
+    inFullscreen: false,
+    fullscreenAvailable: false,
 
     init() {
         this.config = JSON.parse(this.$el.dataset.config);
@@ -134,14 +176,28 @@ Alpine.data('examApp', () => ({
         this.$watch('pos', () => this.paintBody());
         this.$watch('items', () => this.paintBody());
         this.lockNoteSent = !!this.config.lockNoteSent;
+        this.fullscreenAvailable = fullscreenSupported();
+        this.inFullscreen = !!fullscreenElement();
         this.armLockTriggers();
+        guardContent(this.$el);
         this.applyStatus(this.config.status);
     },
 
     // ---- kunci layar (GUIDE §6) ---------------------------------------------------
 
-    get isDesktop() {
-        return window.matchMedia('(pointer: fine)').matches;
+    /**
+     * Soal hanya tampil dalam layar penuh (perangkat yang mendukung, kunci aktif). Kalau belum,
+     * tampil layar "Masuk layar penuh": browser hanya mengizinkan layar penuh dari klik siswa.
+     */
+    get fullscreenGate() {
+        return this.view === 'working' && this.config.lockEnabled && this.fullscreenAvailable && !this.inFullscreen;
+    },
+
+    enterFullscreen() {
+        this.resumeNeeded = false;
+        requestFullscreen().catch(() => {
+            // Ditolak browser: layar "Masuk layar penuh" tetap tampil, siswa bisa mencoba lagi.
+        });
     },
 
     armLockTriggers() {
@@ -156,14 +212,18 @@ Alpine.data('examApp', () => ({
             }, 500);
         });
         window.addEventListener('focus', () => clearTimeout(this.blurTimer));
-        document.addEventListener('fullscreenchange', () => {
-            if (document.fullscreenElement) {
+        const onFullscreenChange = () => {
+            this.inFullscreen = !!fullscreenElement();
+            if (this.inFullscreen) {
                 this.wasFullscreen = true;
-            } else if (this.wasFullscreen && this.isDesktop) {
+            } else if (this.wasFullscreen) {
+                // Termasuk tombol Back di Android dan Esc di laptop.
                 this.wasFullscreen = false;
                 this.triggerLock('fullscreen_exit');
             }
-        });
+        };
+        document.addEventListener('fullscreenchange', onFullscreenChange);
+        document.addEventListener('webkitfullscreenchange', onFullscreenChange);
         window.addEventListener('pagehide', () => this.triggerLock('page_hide', true));
     },
 
@@ -227,13 +287,9 @@ Alpine.data('examApp', () => ({
         }
     },
 
-    /** Setelah dibuka pengawas: di desktop, masuk layar penuh lagi lewat klik (aturan browser). */
+    /** Setelah dibuka pengawas: masuk layar penuh lagi lewat klik (aturan browser). */
     continueAfterUnlock() {
-        this.resumeNeeded = false;
-        const el = document.documentElement;
-        if (this.isDesktop && el.requestFullscreen && !document.fullscreenElement) {
-            el.requestFullscreen().catch(() => {});
-        }
+        this.enterFullscreen();
     },
 
     // ---- status dari server ----------------------------------------------------
@@ -258,8 +314,8 @@ Alpine.data('examApp', () => ({
         }
         // active
         this.started = true;
-        // Baru dibuka dari terkunci (juga setelah reload): desktop perlu klik untuk layar penuh lagi.
-        if (this.view === 'locked' && this.config.lockEnabled && this.isDesktop) this.resumeNeeded = true;
+        // Baru dibuka dari terkunci (juga setelah reload): judul layar penuh menyebut kunci dibuka.
+        if (this.view === 'locked' && this.config.lockEnabled) this.resumeNeeded = true;
         if (this.items.length > 0) {
             this.view = 'working';
             this.paintBody();
@@ -306,10 +362,9 @@ Alpine.data('examApp', () => ({
 
     begin() {
         if (!this.started) return;
-        const el = document.documentElement;
-        if (el.requestFullscreen && window.matchMedia('(pointer: fine)').matches) {
-            el.requestFullscreen().catch(() => {});
-        }
+        // Diminta langsung di klik "Mulai ujian". Kalau ditolak, soal tertahan di layar
+        // "Masuk layar penuh" (fullscreenGate) sampai siswa mengklik lagi.
+        if (this.fullscreenAvailable) requestFullscreen().catch(() => {});
         this.loadQuestions();
     },
 
@@ -681,6 +736,7 @@ Alpine.data('previewApp', () => ({
         let n = 0;
         this.labels = this.items.map((item) => (item.type === 'info' ? 'i' : String(++n)));
         this.$watch('pos', () => this.paintBody());
+        guardContent(this.$el);
     },
 
     get current() {
@@ -776,6 +832,47 @@ Alpine.data('deviceWait', () => ({
             // jaringan putus: coba lagi
         }
         setTimeout(() => this.poll(), 3000);
+    },
+}));
+
+/** S-01: tampilkan isi satu input kode sebagai enam kotak. */
+Alpine.data('codeEntry', () => ({
+    init() {
+        const input = this.$root.querySelector('input');
+        const slots = [...this.$root.querySelectorAll('.code-slots span')];
+        const toEnd = () => {
+            const end = input.value.length;
+            if (input.selectionStart === input.selectionEnd && input.selectionStart !== end) {
+                input.setSelectionRange(end, end);
+            }
+        };
+        const paint = () => {
+            // Nilai hanya ditulis ulang kalau perlu, supaya papan ketik Android tidak terganggu.
+            const clean = input.value.replace(/[^a-z0-9]/gi, '').slice(0, slots.length);
+            if (clean !== input.value) {
+                input.value = clean;
+            }
+            slots.forEach((slot, i) => {
+                slot.textContent = clean[i] ?? '';
+                slot.classList.toggle('filled', i < clean.length);
+                slot.classList.toggle('current', i === Math.min(clean.length, slots.length - 1));
+            });
+        };
+
+        // Batas panjang ditegakkan setelah spasi dibuang, jadi tempelan "ABC 234" tetap utuh.
+        input.removeAttribute('maxlength');
+        input.addEventListener('input', paint);
+        // Kursor selalu di akhir karena posisinya tidak terlihat di kotak.
+        ['focus', 'click', 'keyup'].forEach((name) => input.addEventListener(name, toEnd));
+        window.addEventListener('pageshow', paint);
+        this.$root.classList.add('is-ready');
+        // Cookie diblokir: kode akan "hilang" setelah dikirim (DECISIONS #28), jadi beri tahu sejak awal.
+        if (!navigator.cookieEnabled) {
+            const warning = document.querySelector('[data-cookie-warning]');
+            if (warning) warning.hidden = false;
+        }
+        paint();
+        toEnd();
     },
 }));
 

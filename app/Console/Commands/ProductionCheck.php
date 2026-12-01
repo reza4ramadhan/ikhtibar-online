@@ -19,7 +19,7 @@ class ProductionCheck extends Command
 {
     protected $signature = 'ikhtibar:check
         {--http : Juga cek dari luar lewat APP_URL (.env dan composer.json harus 404/403, HSTS aktif)}
-        {--before-deploy : Gagal kalau ada ujian yang sedang berjalan (lobi/ujian terbuka)}';
+        {--before-deploy : Hanya cek ujian yang sedang berjalan (lobi/ujian terbuka); dipakai skrip deploy}';
 
     protected $description = 'Periksa konfigurasi produksi Ikhtibar (SECURITY §10)';
 
@@ -37,6 +37,15 @@ class ProductionCheck extends Command
 
     public function handle(): int
     {
+        // Sebelum deploy yang menentukan hanya "ada ujian berjalan atau tidak". Kegagalan lain
+        // (mis. cek HTTP) justru sering diperbaiki oleh deploy itu sendiri.
+        if ($this->option('before-deploy')) {
+            $this->checkExams();
+            $this->table(['', 'Pemeriksaan', 'Keterangan'], $this->rows);
+
+            return $this->failures > 0 ? self::FAILURE : self::SUCCESS;
+        }
+
         $this->checkApp();
         $this->checkPhp();
         $this->checkDatabase();
@@ -134,9 +143,12 @@ class ProductionCheck extends Command
     private function checkAccounts(): void
     {
         $active = User::query()->where('is_active', true);
-        $this->expect((clone $active)->exists(), 'Ada akun guru/admin aktif', 'buat lewat php artisan tinker atau seeder');
-        $withoutMfa = (clone $active)->whereNull('app_authentication_secret')->count();
-        $this->warnUnless($withoutMfa === 0, 'Semua akun aktif sudah MFA', "{$withoutMfa} akun belum mengatur MFA (akan diminta saat login)");
+        $this->expect((clone $active)->exists(), 'Ada akun guru/admin aktif', 'php artisan ikhtibar:make-admin <email> "<nama>"');
+        $accounts = (clone $active)->get();
+        $pending = $accounts->filter(fn (User $u) => $u->requiresMfa() && blank($u->app_authentication_secret))->count();
+        $this->warnUnless($pending === 0, 'Akun wajib MFA sudah mengatur MFA', "{$pending} akun belum mengatur MFA (akan diminta saat login)");
+        $optional = $accounts->reject(fn (User $u) => $u->requiresMfa())->count();
+        $this->warnUnless($optional === 0, 'MFA wajib untuk semua akun', "{$optional} akun tanpa kewajiban MFA (pengajar yang dinonaktifkan admin atau Pengawas Umum, DECISIONS #24, #32)");
     }
 
     private function checkExams(): void
@@ -159,7 +171,7 @@ class ProductionCheck extends Command
                 $this->expect(in_array($status, [403, 404], true), "Tidak bisa diakses: {$path}", "HTTP {$status}; document root harus folder public/");
             }
             $home = Http::timeout(10)->get($base.'/masuk');
-            $this->expect($home->successful(), 'Halaman /masuk terbuka', 'HTTP '.$home->status());
+            $this->expect($home->successful(), 'Halaman /masuk terbuka', 'HTTP '.$home->status().($home->serverError() ? ' (PHP web mungkin belum 8.4: cek blok LiteSpeed di public/.htaccess, lalu log)' : ''));
             $this->expect(str_contains((string) $home->header('Strict-Transport-Security'), 'max-age='), 'HSTS aktif', '');
             $this->expect($home->header('X-Frame-Options') === 'DENY', 'X-Frame-Options: DENY', '');
             $plain = Http::timeout(10)->withoutRedirecting()->get(preg_replace('#^https://#', 'http://', $base).'/masuk');

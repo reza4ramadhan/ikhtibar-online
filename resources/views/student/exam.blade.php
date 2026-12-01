@@ -7,7 +7,7 @@
   Semua status dan waktu berasal dari server; browser hanya menampilkan.
 --}}
 @section('body')
-<div x-data="examApp" data-config="{{ json_encode($config) }}">
+<div class="no-copy" x-data="examApp" data-config="{{ json_encode($config) }}">
 
     {{-- S-03 Lobi --}}
     <div class="page" x-show="view === 'lobby'">
@@ -41,7 +41,7 @@
     </div>
 
     {{-- S-04 Mengerjakan --}}
-    <div class="exam-shell" x-show="view === 'working' || view === 'loading'" x-cloak>
+    <div class="exam-shell" x-show="(view === 'working' || view === 'loading') && !fullscreenGate" x-cloak>
         <header class="exam-header">
             <div class="brand">
                 <div class="logo"><img src="{{ asset('images/logo-sekolah-dai.jpg') }}" alt="Logo Sekolah Dai"></div>
@@ -169,12 +169,21 @@
         </div>
     </div>
 
-    {{-- Setelah dibuka pengawas (desktop): klik untuk kembali ke layar penuh. --}}
-    <div class="overlay" x-show="resumeNeeded" x-cloak role="dialog" aria-modal="true" aria-labelledby="resume-title">
-        <div class="card card-narrow raised text-center">
-            <h2 id="resume-title">Kunci sudah dibuka pengawas</h2>
-            <p class="muted small">Ujian kembali ke layar penuh. Waktu tetap berjalan.</p>
-            <button type="button" class="btn btn-sage btn-block" @click="continueAfterUnlock">Lanjutkan ujian</button>
+    {{-- Soal hanya tampil dalam layar penuh (DECISIONS #23). Browser hanya mengizinkan layar
+         penuh dari klik siswa, jadi kalau belum aktif (ditolak, atau baru dibuka pengawas) siswa
+         mengklik tombol ini. Soal disembunyikan selama layar ini tampil. --}}
+    <div class="overlay overlay-solid" x-show="fullscreenGate" x-cloak role="dialog" aria-modal="true" aria-labelledby="fullscreen-title">
+        <div class="overlay-center">
+            <div class="card card-narrow raised text-center">
+                <template x-if="resumeNeeded">
+                    <h2 id="fullscreen-title">Kunci sudah dibuka pengawas</h2>
+                </template>
+                <template x-if="!resumeNeeded">
+                    <h2 id="fullscreen-title">Ujian berjalan dalam layar penuh</h2>
+                </template>
+                <p class="muted small">Tekan tombol di bawah untuk melanjutkan. Keluar dari layar penuh akan mengunci ujian. Waktu tetap berjalan.</p>
+                <button type="button" class="btn btn-sage btn-block" @click="continueAfterUnlock">Masuk layar penuh</button>
+            </div>
         </div>
     </div>
 

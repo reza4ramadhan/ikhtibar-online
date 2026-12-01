@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use App\Filament\Pages\Auth\Login;
 use App\Http\Controllers\Guru\AnswerSheetsController;
 use App\Http\Controllers\Guru\ExamPreviewController;
+use App\Http\Middleware\EnsureMfaWhenRequired;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -68,6 +69,8 @@ class GuruPanelProvider extends PanelProvider
                 [AppAuthentication::make()->recoverable()->brandName('Ikhtibar Sekolah Dai')],
                 isRequired: true,
             )
+            // MFA opsional per akun pengajar (DECISIONS #24); admin selalu wajib.
+            ->multiFactorAuthenticationRequiredMiddlewareName(EnsureMfaWhenRequired::class)
             ->brandName('Ikhtibar · Sekolah Dai')
             ->brandLogo(fn () => view('filament.partials.brand'))
             ->brandLogoHeight('auto')
@@ -78,6 +81,7 @@ class GuruPanelProvider extends PanelProvider
             ->darkMode(false)
             ->sidebarWidth('15rem')
             ->renderHook(PanelsRenderHook::SIDEBAR_FOOTER, fn () => view('filament.partials.sidebar-footer'))
+            ->renderHook(PanelsRenderHook::SIDEBAR_LOGO_AFTER, fn () => view('filament.partials.sidebar-close'))
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => Blade::render("@vite('resources/js/guru-editor.js')"))
             ->renderHook(PanelsRenderHook::SIMPLE_PAGE_START, fn () => view('filament.partials.login-logo'))
             ->renderHook(PanelsRenderHook::AUTH_LOGIN_FORM_AFTER, fn () => view('filament.partials.login-footer'))

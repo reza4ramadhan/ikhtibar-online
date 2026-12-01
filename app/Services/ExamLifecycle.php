@@ -289,6 +289,11 @@ class ExamLifecycle
     /** "Duplikat": ujian baru berstatus Draf dengan setelan dan soal yang sama. */
     public function duplicate(Exam $exam, User $author): Exam
     {
+        // Salin dari baris DB yang bersih: model dari tabel G-01 membawa atribut agregat
+        // (mis. finished_count dari withCount) yang ikut tersalin oleh replicate() dan
+        // membuat INSERT gagal karena kolomnya tidak ada.
+        $exam = $exam->newQuery()->findOrFail($exam->getKey());
+
         return DB::transaction(function () use ($exam, $author) {
             $copy = $exam->replicate([
                 'access_token', 'status', 'entry_open', 'started_at', 'closed_at', 'results_released_at',

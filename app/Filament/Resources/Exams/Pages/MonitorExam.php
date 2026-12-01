@@ -12,9 +12,11 @@ use App\Filament\Resources\Exams\ExamResource;
 use App\Models\DeviceRequest;
 use App\Models\Exam;
 use App\Models\ExamSession;
+use App\Models\LockEvent;
 use App\Models\Student;
 use App\Services\ExamLifecycle;
 use App\Services\IntegrityService;
+use App\Services\SessionTimeline;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
@@ -26,6 +28,7 @@ use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\HtmlString;
 use InvalidArgumentException;
+use Livewire\Attributes\Url;
 
 /**
  * G-08 Lobi (status Siap) dan Monitoring (Dibuka). Polling 5 detik (GUIDE §4).
@@ -40,6 +43,10 @@ class MonitorExam extends Page
 
     protected string $view = 'filament.exams.monitor';
 
+    /** Sesi yang detailnya tampil di panel kanan (klik nama siswa). Disimpan di URL supaya bertahan saat dimuat ulang. */
+    #[Url(as: 'siswa', except: null)]
+    public ?int $selectedSession = null;
+
     public function mount(int|string $record): void
     {
         $this->record = $this->resolveRecord($record);
@@ -50,6 +57,23 @@ class MonitorExam extends Page
         $record = $parameters['record'] ?? null;
 
         return $record instanceof Exam && Gate::allows('supervise', $record);
+    }
+
+    /** Klik nama siswa: tampilkan detailnya di panel kanan tanpa pindah halaman. */
+    public function selectSession(int $session): void
+    {
+        $this->selectedSession = $session;
+    }
+
+    public function closeDetail(): void
+    {
+        $this->selectedSession = null;
+    }
+
+    /** Klik nama + polling 5 detik: batasnya dilonggarkan (SECURITY §9, DECISIONS #26). */
+    protected function monitoringRateLimit(): int
+    {
+        return 60;
     }
 
     public function getTitle(): string|Htmlable
@@ -157,8 +181,14 @@ class MonitorExam extends Page
 
     public function addTenAction(): Action
     {
-        return Action::make('addTen')->label('+10 menit')
+        return Action::make('addTen')->label('+10 menit')->size('sm')->color('gray')
             ->action(fn (array $arguments) => $this->onSession($arguments, fn (ExamSession $s) => app(ExamLifecycle::class)->addExtraMinutes($s, 10), 'Waktu ditambah 10 menit'));
+    }
+
+    public function addFiveAction(): Action
+    {
+        return Action::make('addFive')->label('+5 menit')->size('sm')->color('gray')
+            ->action(fn (array $arguments) => $this->onSession($arguments, fn (ExamSession $s) => app(ExamLifecycle::class)->addExtraMinutes($s, 5), 'Waktu ditambah 5 menit'));
     }
 
     /** Kode ujian besar untuk proyektor. */
@@ -217,6 +247,38 @@ class MonitorExam extends Page
         return intdiv($seconds, 60).':'.str_pad((string) ($seconds % 60), 2, '0', STR_PAD_LEFT);
     }
 
+    /** Data panel detail (G-09 ringkas). Sesi dicari lewat ujian ini saja (cegah IDOR lewat properti Livewire). */
+    private function detailData(Exam $exam, CarbonImmutable $now): ?array
+    {
+        if ($this->selectedSession === null) {
+            return null;
+        }
+        $session = $exam->sessions()->with('student:id,roll_number,name')->find($this->selectedSession);
+        if ($session === null) {
+            $this->selectedSession = null; // mis. sesinya baru direset
+
+            return null;
+        }
+        $session->setRelation('exam', $exam);
+        app(ExamLifecycle::class)->expireIfOverdue($session);
+        $status = $session->status;
+
+        return [
+            'session' => $session,
+            'timeline' => app(SessionTimeline::class)->for($session),
+            'answered' => $session->answers()->whereNotNull('question_option_id')->count(),
+            'locked' => $status === SessionStatus::Locked,
+            'running' => in_array($status, [SessionStatus::Active, SessionStatus::Locked], true),
+            'pending_request' => DeviceRequest::query()->where('exam_session_id', $session->id)
+                ->where('status', DeviceRequestStatus::Pending)->exists(),
+            'remaining' => $session->deadline_at && ! $status->isFinished()
+                ? max(0, (int) $now->diffInSeconds($session->deadline_at, false)) : null,
+            'locked_for' => $status === SessionStatus::Locked && $session->locked_at
+                ? $this->duration($session->locked_at->diffInSeconds($now)) : null,
+            'url' => ExamResource::getUrl('student', ['record' => $exam, 'session' => $session->id]),
+        ];
+    }
+
     protected function getViewData(): array
     {
         $exam = $this->exam()->refresh();
@@ -228,13 +290,20 @@ class MonitorExam extends Page
         $pending = DeviceRequest::query()->where('status', DeviceRequestStatus::Pending)
             ->whereIn('exam_session_id', $sessions->pluck('id'))->get()->keyBy('exam_session_id');
 
+        // Kunci yang masih aktif: jenis kejadian dan pesan siswa (S-05), untuk daftar HP.
+        $openLocks = LockEvent::query()
+            ->whereIn('exam_session_id', $sessions->where('status', SessionStatus::Locked)->pluck('id'))
+            ->whereNull('unlocked_at')->latest('id')
+            ->get(['id', 'exam_session_id', 'reason', 'student_note'])
+            ->unique('exam_session_id')->keyBy('exam_session_id');
+
         $students = Student::query()
             ->where('cohort_id', $exam->cohort_id)
             ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $sessions->keys()))
             ->orderBy('roll_number')
             ->get(['id', 'roll_number', 'name']);
 
-        $rows = $students->map(function (Student $st) use ($sessions, $pending, $now, $exam) {
+        $rows = $students->map(function (Student $st) use ($sessions, $pending, $openLocks, $now, $exam) {
             /** @var ExamSession|null $s */
             $s = $sessions->get($st->id);
             $status = $s?->status;
@@ -254,6 +323,8 @@ class MonitorExam extends Page
                 },
                 'needs_action' => $status === SessionStatus::Locked || $request !== null,
                 'locked' => $status === SessionStatus::Locked,
+                'lock_reason' => $s ? $openLocks->get($s->id)?->reason->label() : null,
+                'lock_note' => $s ? $openLocks->get($s->id)?->student_note : null,
                 'answered' => $s?->answered_count,
                 'lock_count' => $s?->lock_count ?? 0,
                 'joined_at' => $s?->joined_at?->setTimezone(config('app.display_timezone'))->format('H.i'),
@@ -270,6 +341,7 @@ class MonitorExam extends Page
         return [
             'exam' => $exam,
             'rows' => $rows,
+            'detail' => $this->detailData($exam, $now),
             'needsAction' => $rows->where('needs_action', true)->count(),
             'scoredCount' => $exam->questions()->where('type', '!=', QuestionType::Info)->count(),
             'stats' => [

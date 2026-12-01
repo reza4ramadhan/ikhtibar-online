@@ -8,7 +8,7 @@
     <span><strong>Mode pratinjau</strong> · tampilan persis seperti siswa · kunci layar tidak aktif · jawaban tidak disimpan</span>
     <a class="btn" href="{{ \App\Filament\Resources\Exams\ExamResource::getUrl('questions', ['record' => $exam]) }}">Tutup pratinjau</a>
 </div>
-<div x-data="previewApp" data-items="{{ json_encode($items) }}">
+<div class="no-copy" x-data="previewApp" data-items="{{ json_encode($items) }}">
     <div class="exam-shell">
         <header class="exam-header">
             <div class="brand">

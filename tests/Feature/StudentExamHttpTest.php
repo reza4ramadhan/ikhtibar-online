@@ -213,3 +213,11 @@ it('tetap menyimpan jawaban walau jam perangkat siswa ngawur (1970 / lewat 2038)
         ->and($s[0]->answers()->where('question_id', $this->q1->id)->value('question_option_id'))->toBe($this->q1->options[1]->id)
         ->and($s[0]->answers()->whereNotNull('client_saved_at')->pluck('question_id')->all())->toBe([$this->q2->id]);
 });
+
+it('halaman ujian memasang pelindung salin/klik kanan pada pembungkus komponen (DECISIONS #29)', function () {
+    $student = Student::factory()->create(['cohort_id' => $this->exam->cohort_id]);
+    [$session, $token] = app(ExamLifecycle::class)->join($this->exam, $student);
+
+    asDevice($session, $token)->get(route('student.exam', $session))
+        ->assertOk()->assertSeeHtml('<div class="no-copy" x-data="examApp"');
+});

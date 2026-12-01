@@ -38,7 +38,11 @@ class QuestionMediaController extends Controller
     {
         $user = $request->user();
         if ($user !== null) {
-            return filled($user->app_authentication_secret) && $user->is_active && Gate::forUser($user)->allows('view', $exam);
+            // Akun wajib MFA harus sudah mengaturnya; akun yang MFA-nya tidak diwajibkan admin
+            // (DECISIONS #24, #32) cukup aktif dan berhak melihat ujian.
+            $mfaOk = ! $user->requiresMfa() || filled($user->app_authentication_secret);
+
+            return $mfaOk && $user->is_active && Gate::forUser($user)->allows('view', $exam);
         }
 
         $parsed = ExamDeviceCookie::read($request, $exam->id);

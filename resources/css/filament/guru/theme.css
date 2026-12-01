@@ -175,6 +175,35 @@
 .ik-link:hover {
     color: var(--ik-ink);
 }
+/* Nama siswa di G-08: tampil seperti teks biasa, bisa diklik ke Detail */
+.ik-name-link {
+    color: inherit;
+    text-decoration: none;
+    text-align: start;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    border-radius: 4px;
+}
+.ik-name-link[aria-current="true"] { color: var(--ik-sage-ink); }
+.ik-table tr.ik-row-selected td { background: var(--ik-sage-soft); }
+.ik-table tr.ik-row-selected td:first-child { border-radius: 12px 0 0 12px; }
+.ik-table tr.ik-row-selected td:last-child { border-radius: 0 12px 12px 0; }
+/* Panel detail siswa di kolom kanan G-08 */
+.ik-detail-name { font-size: 20px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.ik-detail-close { padding: 6px 10px; font-size: 13px; }
+.ik-detail-log { max-height: 40vh; overflow-y: auto; font-size: 13px; }
+.ik-detail-log li { display: grid; grid-template-columns: 44px 1fr; gap: 10px; padding: 8px 0; border-top: 1px solid var(--ik-line); }
+.ik-name-link:hover {
+    color: var(--ik-sage-ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.ik-name-link:focus-visible {
+    outline: 2px solid var(--ik-sage-ink);
+    outline-offset: 2px;
+}
 
 /* ---------- Kartu (section, tabel, widget, modal) ---------- */
 
@@ -267,7 +296,7 @@
 }
 .fi-input,
 .fi-select-input {
-    background: transparent;
+    background-color: transparent; /* bukan shorthand `background`: itu menghapus ikon panah select */
     color: var(--ik-ink);
     font-size: 15px;
 }
@@ -809,3 +838,202 @@
 .fi-fo-file-upload .filepond--root { border: 0; box-shadow: none; }
 .fi-fo-file-upload .filepond--drop-label { color: var(--ik-muted); }
 .fi-fo-file-upload .filepond--drop-label .filepond--label-action { color: var(--ik-sage-ink); font-weight: 700; text-decoration-color: currentColor; }
+
+/* ---------- Select, filter, dan paginasi (G-02) ---------- */
+/* Panah select: appearance none + ikon di kanan (warna --ik-muted); ruang kanan untuk ikon. */
+select.fi-select-input {
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%23646b5e' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8' d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    background-size: 18px 18px;
+    padding-inline-end: 40px;
+    cursor: pointer;
+}
+/* Cari ujian, Status, dan per halaman sama-sama 40px. */
+.fi-ta-filters .fi-input-wrp,
+.fi-pagination .fi-input-wrp {
+    min-height: 40px;
+    align-items: center;
+}
+.fi-ta-filters .fi-input,
+.fi-ta-filters select.fi-select-input,
+.fi-pagination select.fi-select-input {
+    height: 40px;
+    padding-block: 0;
+    line-height: 40px;
+}
+
+/* ---------- Tabel muat di 1280px ---------- */
+.fi-ta-table .fi-ta-cell,
+.fi-ta-table .fi-ta-header-cell {
+    padding-inline: 10px;
+}
+.fi-ta-table .fi-ta-cell:first-child,
+.fi-ta-table .fi-ta-header-cell:first-child {
+    padding-inline-start: 16px;
+}
+.fi-ta-table .fi-ta-cell:last-child,
+.fi-ta-table .fi-ta-header-cell:last-child {
+    padding-inline-end: 8px;
+}
+.fi-ta-table .fi-ta-cell .fi-ta-col,
+.fi-ta-table .fi-ta-cell .fi-ta-text {
+    padding-inline: 0;
+}
+.fi-ta-table td:has(> .fi-ta-actions) {
+    white-space: nowrap;
+    width: 1%;
+}
+.fi-ta-table td:has(> .fi-ta-actions) .fi-ta-actions {
+    flex-wrap: nowrap;
+}
+.fi-ta-table .fi-ta-cell-access-token {
+    white-space: nowrap;
+}
+
+/* ---------- Kartu di layar < 768px (tabel dengan sel ber-data-label) ---------- */
+@media (max-width: 767px) {
+    .fi-ta-table:has(td[data-label]) > thead {
+        display: none;
+    }
+    .fi-ta-table:has(td[data-label]),
+    .fi-ta-table:has(td[data-label]) > tbody {
+        display: block;
+        width: 100%;
+    }
+    .fi-ta-table:has(td[data-label]) > tbody > tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px 16px;
+        padding: 16px 4px;
+    }
+    .fi-ta-table:has(td[data-label]) > tbody > tr:first-child {
+        border-top: 0;
+    }
+    .fi-ta-table:has(td[data-label]) > tbody > tr > td.fi-ta-cell {
+        display: block;
+        padding: 0;
+        width: auto;
+    }
+    .fi-ta-table:has(td[data-label]) td[data-card-title],
+    .fi-ta-table:has(td[data-label]) td:has(> .fi-ta-actions) {
+        grid-column: 1 / -1;
+    }
+    .fi-ta-table:has(td[data-label]) td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 4px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+        color: var(--ik-muted);
+    }
+    .fi-ta-table:has(td[data-label]) td:has(> .fi-ta-actions) .fi-ta-actions {
+        justify-content: flex-start;
+    }
+    .fi-ta-table:has(td[data-label]) .fi-ta-col,
+    .fi-ta-table:has(td[data-label]) .fi-ta-text {
+        padding: 0;
+    }
+}
+
+/* ---------- Tombol × drawer sidebar (< 1024px) ---------- */
+.fi-sidebar-header {
+    position: relative;
+}
+.ik-sidebar-close {
+    position: absolute;
+    top: 28px;
+    right: 16px;
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 12px;
+    background: var(--ik-surface);
+    box-shadow: var(--ik-raised-sm);
+    color: var(--ik-ink);
+    cursor: pointer;
+}
+.ik-sidebar-close svg {
+    width: 18px;
+    height: 18px;
+}
+.ik-sidebar-close:active {
+    box-shadow: var(--ik-inset);
+}
+.ik-sidebar-close:focus-visible {
+    outline: 2px solid var(--ik-sage-ink);
+    outline-offset: 2px;
+}
+@media (min-width: 1024px) {
+    .ik-sidebar-close {
+        display: none;
+    }
+}
+
+/* ---------- G-08 di HP (< 768px): daftar "Perlu tindakan" + siswa lain ---------- */
+/* Hanya < 768px; aturan tema ada di luar @layer, jadi md:hidden Tailwind tidak cukup. */
+.ik-mlist { display: none; }
+@media (max-width: 767px) {
+    .ik-mlist { display: flex; flex-direction: column; gap: 12px; }
+}
+.ik-mlist-heading { margin-top: 4px; }
+.ik-mlist-heading-alert { color: var(--ik-tomato-deep); }
+.ik-mcard {
+    display: flex; flex-direction: column; gap: 10px;
+    padding: 16px; border-radius: 18px;
+    background: var(--ik-surface); box-shadow: var(--ik-raised-sm);
+}
+.ik-mcard-alert { box-shadow: var(--ik-raised-sm), inset 4px 0 0 var(--ik-tomato); }
+.ik-mcard-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.ik-mcard-name { display: flex; flex-direction: column; gap: 2px; font-size: 16px; min-width: 0; }
+.ik-mcard-name .ik-muted { font-size: 12px; font-weight: 600; }
+.ik-mcard-reason { font-size: 14px; }
+.ik-mcard-note {
+    margin: 0; padding: 10px 12px; border-radius: 12px;
+    background: var(--ik-sunken); box-shadow: var(--ik-inset);
+    font-size: 14px; line-height: 20px; overflow-wrap: anywhere;
+}
+.ik-mcard-note-empty { font-size: 13px; color: var(--ik-muted); font-style: italic; }
+.ik-mcard-meta { font-size: 13px; color: var(--ik-muted); }
+.ik-mcard-actions { display: flex; gap: 10px; }
+.ik-mcard-actions > .fi-btn,
+.ik-mcard-actions > * { min-height: 44px; }
+.ik-mcard-actions > .fi-btn:first-child { flex: 1; font-size: 15px; }
+.ik-mrows { display: flex; flex-direction: column; }
+.ik-mrow { border-top: 1px solid var(--ik-line); border-radius: 12px; }
+.ik-mrow:first-child { border-top: 0; }
+.ik-mrow-btn {
+    width: 100%; display: flex; align-items: center; gap: 10px;
+    padding: 12px 4px; background: none; border: 0; text-align: start; color: inherit;
+}
+button.ik-mrow-btn { cursor: pointer; }
+.ik-mrow-no { width: 22px; flex: none; color: var(--ik-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.ik-mrow-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ik-mrow-main strong { overflow-wrap: anywhere; }
+.ik-mrow-sub { font-size: 12px; color: var(--ik-muted); }
+.ik-mrow-chev { color: var(--ik-muted); font-size: 20px; line-height: 1; }
+.ik-mrow.ik-row-selected { background: var(--ik-sage-soft); }
+/* HP: 2×2 kartu mendatar (label kiri, angka kanan) supaya label panjang tidak keluar kotak. */
+@media (max-width: 767px) {
+    .ik-stat {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 12px 14px;
+        border-radius: 16px;
+    }
+    .ik-stat .ik-stat-label {
+        min-width: 0;
+        font-size: 13px;
+        line-height: 16px;
+        overflow-wrap: anywhere;
+    }
+    .ik-stat .ik-stat-value { font-size: 24px; flex: none; }
+}

@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Exams\Tables;
 use App\Enums\ExamStatus;
 use App\Enums\SessionStatus;
 use App\Filament\Resources\Exams\ExamActions;
+use App\Filament\Resources\Exams\ExamResource;
 use App\Models\Exam;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
@@ -16,6 +17,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Gate;
 
 /** G-02 Daftar ujian. */
 class ExamsTable
@@ -26,14 +28,15 @@ class ExamsTable
             // Catatan: Filament menyuntik parameter closure berdasarkan NAMA ($query, $record, $data, ...).
             ->modifyQueryUsing(fn (Builder $query) => $query->with(['subject:id,name', 'cohort:id,name']))
             ->columns([
-                TextColumn::make('title')->label('Judul')->sortable()->weight('bold')
+                TextColumn::make('title')->label('Judul')->sortable()->weight('bold')->wrap()
+                    ->extraCellAttributes(['data-card-title' => true])
                     ->description(fn (Exam $r) => $r->status === ExamStatus::Ready
                         ? 'lobi terbuka · '.$r->sessions()->where('status', SessionStatus::Waiting)->count().' siswa menunggu'
                         : $r->subject?->name),
-                TextColumn::make('cohort.name')->label('Kelas'),
+                TextColumn::make('cohort.name')->label('Kelas')->wrap()->extraCellAttributes(['data-label' => 'Kelas']),
                 TextColumn::make('access_token')->label('Kode')->fontFamily('mono')->weight('bold')->copyable()
-                    ->extraAttributes(['class' => 'ik-code']),
-                TextColumn::make('status')->label('Status')->badge()
+                    ->extraAttributes(['class' => 'ik-code'])->extraCellAttributes(['data-label' => 'Kode']),
+                TextColumn::make('status')->label('Status')->badge()->extraCellAttributes(['data-label' => 'Status'])
                     ->formatStateUsing(fn (ExamStatus $state) => $state->label())
                     ->color(fn (ExamStatus $state) => match ($state) {
                         ExamStatus::Draft => 'danger',
@@ -41,7 +44,7 @@ class ExamsTable
                         ExamStatus::Open => 'primary',
                         default => 'gray',
                     }),
-                TextColumn::make('finished_count')->label('Sudah kumpul')
+                TextColumn::make('finished_count')->label('Sudah kumpul')->extraCellAttributes(['data-label' => 'Sudah kumpul'])
                     ->counts(['sessions as finished_count' => fn ($s) => $s->whereIn('status', [SessionStatus::Submitted, SessionStatus::Expired])])
                     ->formatStateUsing(fn (Exam $r, $state) => in_array($r->status, [ExamStatus::Draft, ExamStatus::Ready], true)
                         ? '—' : $state.' / '.$r->cohort?->students()->where('is_active', true)->count()),
@@ -71,6 +74,11 @@ class ExamsTable
             ->deferFilters(false)
             // Tombol per status persis prototype: Dibuka → Monitor + ⋯, Ditutup → Hasil + ⋯,
             // Siap → Edit + Lobi, Draf → Edit + ⋯. Menu ⋯: Edit, Monitor, Hasil, Duplikat, Arsipkan.
+            // Kolom aksi berlabel; di layar < 768px baris tampil sebagai kartu (data-label, theme.css).
+            // Klik baris mengikuti status: Draf → editor, Siap/Dibuka → Lobi/Monitor, Ditutup/Arsip → Hasil.
+            // Kalau pengguna tidak berhak atas tujuan itu (mis. bukan pengawas), jatuh ke editor.
+            ->recordUrl(fn (Exam $record) => self::recordUrl($record))
+            ->recordActionsColumnLabel('Aksi')
             ->recordActions([
                 EditAction::make('editInline')->label('Edit')->button()->color('gray')->icon(null)
                     ->visible(fn (Exam $record) => in_array($record->status, [ExamStatus::Draft, ExamStatus::Ready], true)),
@@ -88,5 +96,20 @@ class ExamsTable
                 ])->color('gray')->tooltip('Menu lain')
                     ->hidden(fn (Exam $record) => $record->status === ExamStatus::Ready),
             ]);
+    }
+
+    public static function recordUrl(Exam $record): ?string
+    {
+        $page = match ($record->status) {
+            ExamStatus::Ready, ExamStatus::Open => Gate::allows('supervise', $record) ? 'monitor' : null,
+            ExamStatus::Closed, ExamStatus::Archived => Gate::allows('view', $record) ? 'results' : null,
+            default => null,
+        };
+
+        if ($page === null) {
+            return Gate::allows('update', $record) ? ExamResource::getUrl('edit', ['record' => $record]) : null;
+        }
+
+        return ExamResource::getUrl($page, ['record' => $record]);
     }
 }

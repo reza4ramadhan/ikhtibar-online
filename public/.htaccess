@@ -1,3 +1,17 @@
+# Hostinger (LiteSpeed): ujian.simtad.or.id memakai PHP 8.4, sementara simtad.or.id tetap
+# PHP 7.4 untuk SIMTAD (saran support Hostinger, DECISIONS #22). Dibungkus IfModule supaya di
+# server non-LiteSpeed handler yang tidak dikenal tidak membuat kode PHP terkirim mentah.
+<IfModule LiteSpeed>
+    <FilesMatch "\.(php|phtml)$">
+        SetHandler application/x-lsphp84
+    </FilesMatch>
+    # Opsi PHP tingkat paket tidak ikut ke override ini. Impor PDF sampai 20 MB (GUIDE §10).
+    php_value upload_max_filesize 25M
+    php_value post_max_size 26M
+    php_value memory_limit 256M
+    php_value max_execution_time 120
+</IfModule>
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes
@@ -5,8 +19,10 @@
 
     RewriteEngine On
 
-    # Folder subdomain (public_html/ujian) juga terjangkau lewat simtad.or.id/ujian/.
-    # Alihkan ke satu alamat resmi supaya cookie dan URL konsisten (DECISIONS #22).
+    # Folder subdomain (public_html/ikhtibar-web) juga terjangkau lewat simtad.or.id/ikhtibar-web/.
+    # Alihkan ke satu alamat resmi supaya cookie dan URL konsisten (DECISIONS #22, #34).
+    # Aturan ini menangkap semua path di folder itu, jadi nama folder tidak boleh sama dengan
+    # awalan URL SIMTAD (dulu public_html/ujian menutupi simtad.or.id/ujian/ziyadah dst.).
     RewriteCond %{HTTP_HOST} ^(www\.)?simtad\.or\.id$ [NC]
     RewriteRule ^(.*)$ https://ujian.simtad.or.id/$1 [R=301,L]
 

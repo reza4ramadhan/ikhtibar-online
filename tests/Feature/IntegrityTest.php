@@ -196,3 +196,66 @@ it('membuka kunci setelah deadline tidak menghidupkan sesi; langsung dikumpulkan
     expect(fn () => $this->integrity->unlock($this->session->fresh(), $this->guru))->toThrow(InvalidArgumentException::class, 'Waktu siswa ini sudah habis');
     expect($this->session->fresh()->status)->toBe(SessionStatus::Expired);
 });
+
+it('klik nama siswa di G-08 menampilkan detailnya di panel kanan tanpa pindah halaman', function () {
+    Student::factory()->create(['cohort_id' => $this->exam->cohort_id, 'name' => 'Belum Datang']);
+    $this->integrity->lock($this->session, LockReason::TabHidden);
+    $this->actingAs($this->guru);
+
+    Livewire::test(MonitorExam::class, ['record' => $this->exam->getRouteKey()])
+        ->assertSeeHtml('wire:click="selectSession('.$this->session->id.')"')
+        ->assertDontSeeHtml('title="Lihat detail Belum Datang"')
+        ->assertDontSee('Log kejadian')
+        ->call('selectSession', $this->session->id)
+        ->assertNoRedirect()
+        ->assertSet('selectedSession', $this->session->id)
+        ->assertSee('Detail siswa')
+        ->assertSee('Log kejadian')
+        ->assertSee('Terkunci — tab tersembunyi')
+        ->call('closeDetail')
+        ->assertDontSee('Log kejadian');
+});
+
+it('panel detail G-08 tidak menampilkan sesi dari ujian lain (IDOR)', function () {
+    $other = Exam::factory()->ready()->create(['created_by' => $this->guru->id]);
+    $s = Student::factory()->create(['cohort_id' => $other->cohort_id, 'name' => 'Orang Lain']);
+    [$foreign] = app(ExamLifecycle::class)->join($other, $s);
+    $this->actingAs($this->guru);
+
+    Livewire::test(MonitorExam::class, ['record' => $this->exam->getRouteKey()])
+        ->call('selectSession', $foreign->id)
+        ->assertDontSee('Orang Lain')
+        ->assertDontSee('Log kejadian')
+        ->assertSet('selectedSession', null);
+});
+
+it('aksi dari panel detail G-08 berlaku untuk sesi yang dipilih', function () {
+    $this->integrity->lock($this->session, LockReason::TabHidden);
+    $this->actingAs($this->guru);
+
+    Livewire::test(MonitorExam::class, ['record' => $this->exam->getRouteKey()])
+        ->call('selectSession', $this->session->id)
+        ->callAction('unlock', arguments: ['session' => $this->session->id])
+        ->callAction('addFive', arguments: ['session' => $this->session->id]);
+
+    $this->session->refresh();
+    expect($this->session->status)->toBe(SessionStatus::Active)
+        ->and($this->session->extra_minutes)->toBe(5);
+});
+
+it('G-08 di HP: kartu "Perlu tindakan" menampilkan jenis kejadian, pesan siswa, dan tombol Buka kunci', function () {
+    $this->integrity->lock($this->session, LockReason::FullscreenExit);
+    $this->integrity->submitNote($this->session->fresh(), 'HP saya tertekan tombol kembali');
+    $this->actingAs($this->guru);
+
+    Livewire::test(MonitorExam::class, ['record' => $this->exam->getRouteKey()])
+        ->assertSeeHtml('class="md:hidden ik-mlist"')
+        ->assertSee('Perlu tindakan (1)')
+        ->assertSee('keluar layar penuh')
+        ->assertSee('HP saya tertekan tombol kembali')
+        ->assertSeeHtml('wire:key="m-act-'.$this->session->id.'"')
+        ->callAction('unlock', arguments: ['session' => $this->session->id])
+        ->assertDontSee('Perlu tindakan (1)');
+
+    expect($this->session->fresh()->status)->toBe(SessionStatus::Active);
+});

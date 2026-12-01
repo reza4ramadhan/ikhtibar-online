@@ -41,6 +41,12 @@ class UserFactory extends Factory
         return $this->state(fn () => ['role' => UserRole::Admin]);
     }
 
+    /** Pengawas Umum (DECISIONS #32): bawaannya tanpa MFA. */
+    public function pengawas(): static
+    {
+        return $this->state(fn () => ['role' => UserRole::Pengawas, 'mfa_required' => false]);
+    }
+
     /** MFA sudah diatur, supaya test bisa langsung masuk panel. */
     public function withMfa(): static
     {

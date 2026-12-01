@@ -19,6 +19,7 @@ Desain layar dan design system (acuan tampilan; kode layar G-xx/S-xx di dokumen 
 - Peran:
   - `admin`: bagian akademik. Mengelola user pengajar, mata pelajaran, periode, semua ujian, dan ekspor nilai.
   - `pengajar`: mengelola kelas dan daftar siswa (G-03), membuat ujian beserta soalnya (G-04–G-06), membuka lobi, mengawasi, membuka kunci, mengoreksi esai, merilis hasil.
+  - `pengawas` (Pengawas Umum, DECISIONS #32): melihat soal (lewat Pratinjau) dan mengawasi **semua** ujian yang lobinya sudah dibuka (mulai, buka kunci, tambah waktu, akhiri), membuat dan mengedit ujian buatannya sendiri seperti pengajar. Tidak melihat draf milik orang lain, tidak mengelola kelas/siswa. Bawaannya tanpa MFA; admin bisa mewajibkannya.
   - Siswa (mahasiswa): **tidak punya akun**. Masuk dengan kode ujian lalu memilih nama (S-01, S-02), lihat DECISIONS #10.
 - Pengawas membuka kunci **dari perangkatnya sendiri**, bukan lewat PIN di perangkat mahasiswa.
 - Deteksi keluar layar yang keliru (false positive) masih bisa diterima, karena pengawas akan mendatangi meja mahasiswa.
@@ -50,7 +51,7 @@ Target deploy: **Hostinger shared hosting paket Business** (akun yang sama denga
 - Tidak ada Redis. Pakai driver `database` untuk cache, session, dan queue.
 - Aset front-end (Vite) di-build di lokal/CI, lalu `public/build` ikut di-deploy. Jangan berasumsi ada `npm` di server.
 - Cara pasang dan memperbarui: `docs/DEPLOY.md` (`scripts/deploy.sh`, `php artisan ikhtibar:check`).
-- Document root diarahkan ke folder `public/`. Folder subdomain (`public_html/ujian`) adalah symlink ke `~/ikhtibar/public`; kode aplikasi di luar `public_html` (DECISIONS #21, #22).
+- Document root diarahkan ke folder `public/`. Folder subdomain (`public_html/ikhtibar-web`, DECISIONS #34) berisi salinan `public/` yang diisi skrip deploy; kode aplikasi di `~/ikhtibar`, di luar `public_html` (DECISIONS #21, #22).
 
 ## 4. Desain real-time: polling, bukan push
 
@@ -58,7 +59,7 @@ Target deploy: **Hostinger shared hosting paket Business** (akun yang sama denga
 - **Saat terkunci**: kunci langsung aktif di browser. Browser lalu `POST /exam/{session}/lock` dengan alasannya.
 - **Selama terkunci**: hanya mahasiswa yang terkunci yang melakukan `GET /exam/{session}/status` setiap 3 detik, sampai status kembali `active`.
 - **Heartbeat**: siswa yang tidak terkunci memanggil endpoint simpan jawaban (`POST /ujian/{session}/jawaban`) setiap 25 detik, walau tanpa jawaban baru, sekaligus memperbarui `last_seen_at`; plus setiap kali jawaban berubah (debounce 800 ms).
-- **Halaman monitoring pengawas**: polling setiap 5 detik. Isinya daftar sesi dengan status, sisa waktu, jumlah soal terjawab, dan kunci yang aktif.
+- **Halaman monitoring pengawas**: polling setiap 5 detik. Isinya daftar sesi dengan status, sisa waktu, jumlah soal terjawab, dan kunci yang aktif. Di antara polling, "Sisa waktu" dihitung mundur per detik di browser (Alpine `ikCountdown`) mulai dari sisa detik yang dihitung server, jadi angkanya tidak melompat 5 detik dan tidak bergantung pada jam perangkat pengawas. Klik nama siswa menampilkan detailnya (status, progres, aksi, log kejadian G-09) di panel kanan di bawah kartu kode ujian, tanpa pindah halaman (DECISIONS #26).
 - Endpoint polling harus ringan: tanpa eager-load yang tidak perlu, respons JSON kecil.
 
 ## 5. Aturan keamanan ujian (jangan dilonggarkan)
@@ -78,14 +79,15 @@ Target deploy: **Hostinger shared hosting paket Business** (akun yang sama denga
 
 - `document.visibilitychange` → `hidden`
 - `window.blur` (dengan debounce ±500 ms untuk mengurangi false positive)
-- Keluar fullscreen (`fullscreenchange`). Hanya berlaku di desktop; fullscreen diminta saat mulai ujian.
+- Keluar layar penuh (`fullscreenchange`), termasuk tombol Back di Android. Berlaku di **semua perangkat yang mendukung layar penuh** (laptop, Android, iPad; iPhone tidak mendukung). Layar penuh diminta saat siswa menekan "Mulai ujian", dan soal hanya tampil selama layar penuh aktif (DECISIONS #23).
 - `pagehide`
 - Saat terkunci: tampilkan layar penuh "Ujian terkunci, tunggu pengawas", sembunyikan soal, hentikan input.
 - Catat alasan dan metadata ringan (user agent, waktu klien) di payload.
+- Klik kanan, tahan lama, seleksi teks, salin/tempel, dan seret gambar dimatikan di halaman ujian, kecuali di kolom isian (DECISIONS #29).
 
 Keterbatasan yang sudah diterima (tidak perlu dikejar): HP kedua, screenshot, split-screen di sebagian Android.
 
-Terpasang (Fase 2): pemicu di `resources/js/exam.js` (`armLockTriggers`), endpoint `POST /ujian/{session}/kunci` (juga lewat `navigator.sendBeacon` saat `pagehide`) dan `POST /ujian/{session}/alasan`, logika di `App\Services\IntegrityService`. Setelah dibuka pengawas, siswa di desktop menekan "Lanjutkan ujian" untuk kembali ke layar penuh (browser mewajibkan klik). G-08 (Buka kunci, Buka semua, Izinkan/Tolak) dan G-09 (log kejadian dari `App\Services\SessionTimeline`).
+Terpasang (Fase 2): pemicu di `resources/js/exam.js` (`armLockTriggers`), endpoint `POST /ujian/{session}/kunci` (juga lewat `navigator.sendBeacon` saat `pagehide`) dan `POST /ujian/{session}/alasan`, logika di `App\Services\IntegrityService`. Setelah dibuka pengawas, atau kalau browser menolak layar penuh, siswa menekan "Masuk layar penuh" (browser mewajibkan klik); soal tersembunyi sampai layar penuh aktif. G-08 (Buka kunci, Buka semua, Izinkan/Tolak) dan G-09 (log kejadian dari `App\Services\SessionTimeline`).
 
 ## 7. Halaman ujian mahasiswa: ketahanan jaringan
 
@@ -96,7 +98,7 @@ Terpasang (Fase 2): pemicu di `resources/js/exam.js` (`armLockTriggers`), endpoi
 - Teks Arab: arah teks ditentukan per baris dari huruf pertama (setara `dir="auto"`, tapi ditulis eksplisit) dan baris RTL memakai Amiri. Jangan memakai selector CSS `:dir()`: minifier Vite mengubahnya menjadi `:lang()` sehingga tidak cocok di halaman `lang="id"`.
 - "Tutup soal yang sudah dijawab" (`lock_answered_questions`) ditegakkan di server: saat siswa menyimpan jawaban soal lain, semua jawaban lain ditutup (`answers.closed_at`); mengubah jawaban yang tertutup ditolak 409 (menandai ragu-ragu tetap boleh). Dalam satu kiriman antrean offline, soal yang terakhir diubah tetap terbuka.
 - Memuat ulang halaman saat mengerjakan memicu `pagehide`, jadi ujian terkunci dan pengawas perlu membuka kuncinya (sesuai §6). Setelah dibuka, soal dan jawaban dimuat lagi dari server.
-- Tampilan mobile-first.
+- Tampilan mobile-first. HP siswa bisa memakai browser lama, jadi build aset menarget Chrome 87/Safari 14 (DECISIONS #27); jangan menaikkan `build.target`/`cssTarget` di `vite.config.js`.
 
 ## 8. Penilaian
 
@@ -159,6 +161,7 @@ Sebelum dipakai ujian sungguhan:
   - Kerangka: tanpa topbar, sidebar 240px dengan logo, nama guru + "Keluar" di bawah sidebar, subjudul tampil sebagai eyebrow di atas judul.
   - Layar yang tata letaknya berbeda dari Filament dibuat sebagai halaman kustom: editor soal dua panel (`EditExamQuestions`, G-05), setelan & cek (`EditExamSettings`, G-06), kelas & siswa (`App\Filament\Pages\KelasSiswa`, G-03), lobi/monitoring (`MonitorExam`, G-08), pratinjau layar penuh (`ExamPreviewController`, G-07).
   - Setelah mengubah tampilan, bandingkan tangkapan layar dengan frame di canvas.
+- Tabel di layar < 768px tampil sebagai kartu kalau selnya diberi `->extraCellAttributes(['data-label' => '…'])` (judul kartu: `data-card-title`), contohnya tabel Ujian. Kolom aksi diberi label lewat `->recordActionsColumnLabel('Aksi')`. Select memakai panah dari tema (jangan menulis shorthand `background` pada `.fi-select-input`, karena itu menghapus panahnya).
 - Warna Filament dari token design system (shade 600 = warna token); jangan memakai `Color::hex()` karena saturasinya dinaikkan.
 - Argumen aksi Filament jangan memakai nama yang sama dengan nama aksinya (mis. aksi `student` dengan argumen `student`): helper test Filament menganggapnya argumen per-aksi.
 - Aksi status ujian ada di satu tempat: `App\Filament\Resources\Exams\ExamActions`, yang memanggil `ExamLifecycle`.

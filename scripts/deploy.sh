@@ -19,10 +19,37 @@ if [ -z "${DRY_RUN:-}" ]; then
 fi
 DEPLOY_SSH="${DEPLOY_SSH:-}"
 DEPLOY_PATH="${DEPLOY_PATH:-}"
+
+# PENGAMAN: rsync --delete menghapus apa pun di DEPLOY_PATH yang tidak ada di rilis. Akun SSH
+# Hostinger juga memegang file SIMTAD, jadi tujuan wajib folder khusus bernama "ikhtibar"
+# (DECISIONS #21), bukan folder home, public_html, atau domains/.
+if [ -z "${DRY_RUN:-}" ]; then
+    case "$DEPLOY_PATH" in
+        */ikhtibar) ;;
+        *) echo "DEPLOY_PATH harus folder khusus bernama 'ikhtibar' (mis. /home/u…/ikhtibar), sekarang: '$DEPLOY_PATH'"; exit 1 ;;
+    esac
+    case "$DEPLOY_PATH" in
+        *public_html*|*/domains/*) echo "DEPLOY_PATH tidak boleh di dalam public_html atau domains/: '$DEPLOY_PATH'"; exit 1 ;;
+    esac
+    # Folder web subdomain yang diisi salinan public/ (Hostinger tidak mengikuti symlink, DECISIONS #22).
+    # Wajib satu folder khusus DI DALAM public_html, bukan public_html itu sendiri (isi SIMTAD).
+    if [ -n "${DEPLOY_PUBLIC_DIR:-}" ]; then
+        case "$DEPLOY_PUBLIC_DIR" in
+            */public_html/?*) ;;
+            *) echo "DEPLOY_PUBLIC_DIR harus subfolder di dalam public_html, sekarang: '$DEPLOY_PUBLIC_DIR'"; exit 1 ;;
+        esac
+        case "$DEPLOY_PUBLIC_DIR" in
+            */public_html/*/*|*/) echo "DEPLOY_PUBLIC_DIR harus tepat satu tingkat di bawah public_html, tanpa / di akhir: '$DEPLOY_PUBLIC_DIR'"; exit 1 ;;
+        esac
+    fi
+fi
 DEPLOY_PORT="${DEPLOY_PORT:-65002}"
 DEPLOY_PHP="${DEPLOY_PHP:-php}"
 DEPLOY_COMPOSER="${DEPLOY_COMPOSER:-composer}"
-SSH=(ssh -p "$DEPLOY_PORT" "$DEPLOY_SSH")
+SSH_OPTS=(-p "$DEPLOY_PORT")
+[ -n "${DEPLOY_SSH_KEY:-}" ] && SSH_OPTS+=(-i "$DEPLOY_SSH_KEY" -o IdentitiesOnly=yes)
+SSH=(ssh "${SSH_OPTS[@]}" "$DEPLOY_SSH")
+RSYNC_SSH="ssh ${SSH_OPTS[*]}"
 remote() { "${SSH[@]}" "cd $(printf '%q' "$DEPLOY_PATH") && $*"; }
 
 step() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
@@ -60,10 +87,12 @@ if [ -n "${DRY_RUN:-}" ]; then
     exit 0
 fi
 
+# Deploy pertama = aplikasi belum terpasang lengkap (vendor/ belum ada), termasuk saat skrip
+# dijalankan ulang setelah membuat .env.
 FIRST_DEPLOY=0
-if ! remote "test -f artisan" 2>/dev/null; then
+if ! remote "test -f vendor/autoload.php" 2>/dev/null; then
     FIRST_DEPLOY=1
-    echo "Server belum berisi aplikasi: deploy pertama."
+    echo "Aplikasi belum terpasang lengkap di server: deploy pertama."
 fi
 
 if [ "$FIRST_DEPLOY" = "0" ] && [ "${FORCE:-0}" != "1" ]; then
@@ -77,7 +106,7 @@ fi
 step "Mengirim file ke $DEPLOY_SSH:$DEPLOY_PATH"
 remote "true" 2>/dev/null || "${SSH[@]}" "mkdir -p $(printf '%q' "$DEPLOY_PATH")"
 rsync -az --delete \
-    -e "ssh -p $DEPLOY_PORT" \
+    -e "$RSYNC_SSH" \
     --exclude='/.env' \
     --exclude='/storage/' \
     --exclude='/vendor/' \
@@ -96,11 +125,21 @@ if [ "$FIRST_DEPLOY" = "1" ] && ! remote "test -f .env"; then
     exit 1
 fi
 remote "test ! -f vendor/autoload.php || $DEPLOY_PHP artisan down --retry=30"
-remote "$DEPLOY_COMPOSER install --no-dev --optimize-autoloader --no-interaction --no-progress"
+# Composer dijalankan dengan PHP 8.4 secara eksplisit: `php` bawaan akun bisa versi lain (7.4 untuk SIMTAD).
+remote "$DEPLOY_PHP \$(command -v $DEPLOY_COMPOSER) install --no-dev --optimize-autoloader --no-interaction --no-progress"
 # Deploy pertama: APP_KEY dibuat sekali di server (jangan pernah dibuat ulang: session dan data terenkripsi hilang).
 remote "grep -q '^APP_KEY=base64:' .env || $DEPLOY_PHP artisan key:generate --force"
 remote "$DEPLOY_PHP artisan migrate --force"
 remote "$DEPLOY_PHP artisan optimize && $DEPLOY_PHP artisan filament:optimize"
+
+if [ -n "${DEPLOY_PUBLIC_DIR:-}" ]; then
+    step "Menyalin public/ ke folder web $DEPLOY_PUBLIC_DIR"
+    PUB_Q=$(printf '%q' "$DEPLOY_PUBLIC_DIR")
+    # Folder lama berupa symlink (cara pertama) diganti folder biasa.
+    remote "if [ -L $PUB_Q ]; then rm $PUB_Q; fi; mkdir -p $PUB_Q"
+    # index.php dibuat ulang dengan path absolut ke aplikasi; dikecualikan dari --delete.
+    remote "rsync -a --delete --exclude=/index.php public/ $PUB_Q/ && sed \"s#__DIR__.'/../#'$DEPLOY_PATH/#g\" public/index.php > $PUB_Q/index.php.tmp && mv $PUB_Q/index.php.tmp $PUB_Q/index.php && grep -q \"'$DEPLOY_PATH/vendor/autoload.php'\" $PUB_Q/index.php"
+fi
 remote "$DEPLOY_PHP artisan up"
 
 step "Pemeriksaan setelah deploy"

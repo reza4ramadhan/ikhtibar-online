@@ -38,12 +38,14 @@ Di luar cakupan (sudah diterima): HP kedua, screenshot, kamera, split-screen And
 
 - Password di-hash dengan hasher bawaan Laravel (bcrypt/argon2). Jangan pernah menyimpan atau me-log password mentah.
 - **Admin dan pengajar wajib MFA** (TOTP). Terpasang: MFA bawaan Filament 5 (`AppAuthentication`, dengan kode pemulihan), diwajibkan di panel `/guru` (`isRequired: true`). Admin bisa mereset MFA akun lain dari menu Akun guru.
+  - **Pengecualian (DECISIONS #24, #32):** akun **Pengawas Umum** dibuat tanpa kewajiban MFA (bawaan peran, tercatat `user.mfa_disabled`); admin bisa mewajibkannya lewat "Wajibkan MFA". Mengganti peran mengembalikan kewajiban MFA ke bawaan peran baru (tercatat `user.role_changed`).
+  - **Pengecualian (DECISIONS #24):** admin bisa menonaktifkan MFA untuk akun **pengajar** tertentu dari menu Akun guru (alasan wajib, tercatat di audit log `user.mfa_disabled`; autentikator akun itu ikut dihapus). Akun **admin selalu wajib MFA**. Ditegakkan oleh `App\Http\Middleware\EnsureMfaWhenRequired`; kolom `users.mfa_required` tidak fillable. `ikhtibar:check` menampilkan peringatan selama ada akun tanpa kewajiban MFA.
 - **Siswa tidak punya akun dan password** (DECISIONS #10). Siswa masuk dengan kode ujian lalu memilih nama; identitasnya adalah `device_token` sesi (§5). Semua aturan password di bawah hanya untuk admin dan pengajar.
 - Panjang password minimal 10 karakter, dicek dengan `Password::defaults()` termasuk `uncompromised()`.
 - Regenerasi session saat login (`$request->session()->regenerate()`) dan invalidasi saat logout.
 - Cookie session: `SESSION_SECURE_COOKIE=true`, `http_only=true`, `same_site=lax`.
 - Masa berlaku session: admin/pengajar 120 menit idle. Untuk siswa, yang menentukan adalah cookie `device_token` (§5), yang berlaku sampai sesi ujiannya selesai.
-- Akses panel Filament: `User::canAccessPanel()` hanya mengizinkan `admin` dan `pengajar` dengan `is_active = true`.
+- Akses panel Filament: `User::canAccessPanel()` hanya mengizinkan `admin`, `pengajar`, dan `pengawas` dengan `is_active = true`.
 - Akun nonaktif (`is_active = false`) tidak bisa login, dan session yang sedang berjalan ikut dihentikan.
 - Pesan error login selalu generik ("Email atau password salah"). Jangan bedakan "user tidak ada" dan "password salah".
 
@@ -53,11 +55,12 @@ Di luar cakupan (sudah diterima): HP kedua, screenshot, kamera, split-screen And
 - Hak per peran:
   - Siswa (tanpa akun): hanya sesi yang `device_token`-nya cocok, hanya nama di kelas peserta ujian itu, hanya saat ujian `ready`/`open`.
   - `pengajar`: hanya ujian yang ia buat atau ia awasi (`exam_supervisors`). Hanya pengawas ujian tersebut yang bisa memulai ujian, membuka kunci, menambah waktu, dan mengizinkan pindah perangkat. Pengajar boleh mengelola kelas dan siswa.
+  - `pengawas` (Pengawas Umum, DECISIONS #32): melihat dan mengawasi semua ujian yang **bukan draf** (soal ujian orang lain hanya dibaca), mengedit hanya ujian buatannya sendiri; draf milik orang lain tidak terlihat sama sekali (`ExamPolicy::view`, `ExamResource::getEloquentQuery`). Tidak boleh mengelola kelas dan siswa.
   - `admin`: semua data, tetapi setiap perubahan nilai tercatat (§7).
 - Route model binding memakai scoping: sesi harus milik ujian di URL, dan `device_token` di request harus cocok dengan sesi itu.
 - Model memakai `$fillable` yang eksplisit. **Dilarang** `$guarded = []`. Kolom `role`, `score`, `status`, `is_correct`, `points_awarded`, dan `device_token_hash` tidak boleh di-mass-assign dari input user.
 - Respons ke mahasiswa memakai API Resource khusus (`StudentQuestionResource`) yang hanya memuat field yang diizinkan: `id`, `type`, `body`, `points`, dan opsi (`id`, `body`). Jangan pernah `return $model->toArray()` ke mahasiswa.
-- Gambar soal (`/media/soal/...`) disimpan di disk privat dan hanya diberikan kepada guru ber-MFA yang boleh melihat ujian itu atau perangkat siswa dengan sesi **aktif** ujian itu; selain itu 404.
+- Gambar soal (`/media/soal/...`) disimpan di disk privat dan hanya diberikan kepada guru yang boleh melihat ujian itu dan sudah mengatur MFA (kecuali akun yang MFA-nya tidak diwajibkan, DECISIONS #24, #32) atau perangkat siswa dengan sesi **aktif** ujian itu; selain itu 404.
 
 ## 5. Integritas ujian (tambahan dari docs/GUIDE.md §5)
 
@@ -126,7 +129,7 @@ Di luar cakupan (sudah diterima): HP kedua, screenshot, kamera, split-screen And
 | Alasan "Minta dibuka" (S-05) | 10/menit | sesi |
 | Polling "Menunggu izin pengawas" | 40/menit | session browser |
 | Heartbeat | (digabung dengan simpan jawaban: request simpan kosong tiap 25 detik) | sesi |
-| Monitoring pengawas (G-08, G-09) | 30/menit | user + halaman (`App\Filament\Concerns\ThrottlesMonitoring`, dipasang di komponen karena polling Livewire memakai `/livewire/update` bersama) |
+| Monitoring pengawas (G-08, G-09) | G-08: 60/menit (polling + klik nama untuk panel detail, DECISIONS #26); G-09: 30/menit | user + halaman (`App\Filament\Concerns\ThrottlesMonitoring`, dipasang di komponen karena polling Livewire memakai `/livewire/update` bersama) |
 | Upload PDF impor AI | 10/jam | user |
 | Reset password | 3/jam | user |
 
@@ -230,6 +233,8 @@ Selain test di `docs/GUIDE.md` §12:
 - [x] Ekspor Excel menulis teks sebagai string eksplisit, jadi sel yang diawali `=`, `+`, `-`, `@` tidak menjadi formula. (`ResultsTest`)
 - [x] HTML berbahaya (`<script>`, `onerror=`) di isi soal tersanitasi. (`PrototypeAlignmentTest`)
 - [x] Perubahan nilai setelah `final` tanpa alasan ditolak, dan perubahan yang sah tercatat di audit log. (`ResultsTest`)
+- [x] Pengawas Umum: tanpa MFA, melihat/mengawasi/mengakhiri semua ujian non-draf, tidak melihat draf orang lain, tidak mengedit soal/nilai orang lain, tidak mengelola kelas; pembuatan akun dan pergantian peran tercatat. (`PengawasUmumTest`)
+- [x] MFA opsional hanya untuk pengajar, hanya oleh admin, wajib beralasan dan tercatat; admin tetap wajib MFA; `mfa_required` tidak bisa di-mass-assign. (`OptionalMfaTest`)
 - [x] Keluaran AI dengan field tak dikenal, kunci ganda, atau bentuk salah ditolak seluruhnya; HTML dari AI di-escape; soal AI selalu `draft` dan hanya disetujui per soal oleh pengajar (tercatat di audit log). (`QuestionImportTest`)
 - [x] Upload impor hanya PDF, maksimal 20 MB, nama acak di disk privat, 10 per jam per user; PDF sumber dihapus setelah ditinjau atau 30 hari. (`QuestionImportTest`)
 
