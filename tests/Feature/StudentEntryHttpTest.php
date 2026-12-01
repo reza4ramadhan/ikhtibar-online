@@ -130,6 +130,24 @@ it('melanjutkan sesi yang sudah ada kalau perangkat yang sama memasukkan kode la
         ->assertRedirect(route('student.exam', $session));
 });
 
+it('perangkat yang sudah punya sesi bisa kembali dengan kode setelah ujian ditutup, untuk melihat skor (DECISIONS #37)', function () {
+    [$exam, $student] = readyExamWithStudent();
+    [$session, $token] = app(ExamLifecycle::class)->join($exam, $student);
+    app(ExamLifecycle::class)->close($exam->fresh());
+
+    asDevice($session, $token)->post('/masuk', ['code' => strtolower($exam->access_token)])
+        ->assertRedirect(route('student.exam', $session));
+
+    // Tanpa cookie perangkat yang cocok, kode ujian yang ditutup tetap ditolak.
+    $this->withCookie(ExamDeviceCookie::name($exam->id), $session->id.'|salah')
+        ->post('/masuk', ['code' => $exam->access_token])->assertSessionHasErrors('code');
+});
+
+it('kode ujian draf tidak mengembalikan siapa pun', function () {
+    $exam = Exam::factory()->create();
+    $this->post('/masuk', ['code' => $exam->access_token])->assertSessionHasErrors('code');
+});
+
 it('browser yang tidak mengirim cookie sesi diberi tahu dengan jelas, bukan kembali ke halaman kosong (DECISIONS #28)', function () {
     $exam = Exam::factory()->ready()->create();
 

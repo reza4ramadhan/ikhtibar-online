@@ -2,6 +2,11 @@
 
 @section('title', 'Jawaban terkirim')
 
+@if ($awaitingRelease ?? false)
+    {{-- Tanpa JavaScript (CSP): cek ulang tiap 30 detik sampai pengajar merilis hasil (DECISIONS #37). --}}
+    @section('head')<meta http-equiv="refresh" content="30">@endsection
+@endif
+
 {{-- S-06 Selesai --}}
 @section('body')
 <div class="page">
@@ -21,8 +26,10 @@
                 <div class="caption">Skor</div>
                 @if ($score !== null)
                     <div class="stat-value">{{ $score }}</div>
+                @elseif ($awaitingRelease ?? false)
+                    <div class="small">Tampil di sini setelah pengajar merilis hasil. Biarkan halaman ini terbuka, atau masukkan kode ujian lagi nanti.</div>
                 @else
-                    <div class="small">Dibagikan pengawas setelah ujian ditutup</div>
+                    <div class="small">Tidak ditampilkan di aplikasi untuk ujian ini</div>
                 @endif
             </div>
             <p class="muted small">Anda boleh menutup halaman ini.</p>

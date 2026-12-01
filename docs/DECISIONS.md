@@ -216,6 +216,14 @@ Setelah #35 terpasang, server sudah benar, tetapi menu "Ujian Tahfidz" di browse
 `public/.htaccess` kini menangkap `/ziyadah…` dan `/kenaikanjilid…` di host `ujian.simtad.or.id`, lalu mengalihkan dengan **302** ke `https://simtad.or.id/index.php/ujian/…`. Alamat `index.php/ujian/…` berbeda dari alamat yang tersimpan di browser, jadi tidak berputar, dan SIMTAD (CodeIgniter) menjawabnya sama seperti `/ujian/…`. Dipakai 302 supaya tidak ikut tersimpan permanen. Hanya dua awalan menu SIMTAD itu yang ditangkap; Ikhtibar tidak punya rute dengan nama tersebut, dan path lain tetap 404 dari Ikhtibar. Sudah diuji di server.
 Konsekuensi: di bilah alamat pengguna yang terdampak tampil `…/index.php/ujian/ziyadah`. Kalau SIMTAD menambah menu `/ujian/…` lain, awalannya perlu ditambahkan ke aturan ini. Aturan ini boleh dihapus setelah cache browser pengguna diperkirakan sudah berganti (misalnya setelah satu semester).
 
+### #37 — Siswa bisa kembali ke S-06 untuk melihat skor yang dirilis
+**Status:** Diterima (2026-12-01)
+Pengguna melaporkan skor tidak tampil ke siswa. Logika di server sudah benar (skor tampil kalau setelan "Skor saja", hasil sudah dirilis, dan sesi sudah dikumpulkan), tetapi siswa tidak pernah sampai ke halaman itu: S-06 tidak memuat ulang sendiri, sedangkan hasil baru bisa dirilis setelah ujian ditutup, dan saat itu kode ujian sudah ditolak. Alamat `/ujian/{sesi}` tidak diketahui siswa.
+- **Kode ujian mengembalikan perangkat ke sesinya** walau pintu masuk ditutup atau ujian sudah Ditutup/Diarsipkan (`ExamLifecycle::findByAccessTokenForReturn`), asalkan perangkat memegang cookie `device_token` yang cocok dengan sesi di ujian itu. Tanpa cookie yang cocok, kode tetap ditolak dengan pesan generik yang sama; ujian draf tidak pernah. Ini juga memperbaiki siswa yang tabnya tertutup setelah pengawas menutup pintu masuk.
+- **S-06 memuat ulang sendiri setiap 30 detik** (`<meta http-equiv="refresh">`, tanpa JavaScript sehingga CSP tidak berubah) selama setelan "Skor saja" dan hasil belum dirilis. Berhenti begitu skor tampil.
+- Kalau setelan "Tidak ditampilkan", S-06 menulis "Tidak ditampilkan di aplikasi untuk ujian ini", bukan "Dibagikan pengawas setelah ujian ditutup" yang menjanjikan sesuatu yang tidak akan terjadi.
+Batas yang tersisa: cookie perangkat berlaku 12 jam (SECURITY §5), jadi hasil yang dirilis lebih dari 12 jam setelah siswa masuk tidak bisa dilihat siswa di aplikasi.
+
 ---
 
 ## Pertanyaan terbuka

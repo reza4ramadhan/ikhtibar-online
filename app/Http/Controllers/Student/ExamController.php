@@ -47,6 +47,8 @@ class ExamController extends Controller
                 'answeredCount' => $session->answers()->whereNotNull('question_option_id')->count(),
                 'scoredCount' => $scoredCount,
                 'score' => $this->visibleScore($session),
+                // Skor akan tampil tetapi belum dirilis: halaman memuat ulang sendiri (DECISIONS #37).
+                'awaitingRelease' => $exam->result_visibility === ResultVisibility::Score && $exam->results_released_at === null,
             ]);
         }
 

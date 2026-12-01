@@ -76,7 +76,7 @@ Di luar cakupan (sudah diterima): HP kedua, screenshot, kamera, split-screen And
 - Nama yang sudah punya sesi tidak membuat sesi kedua. Perangkat baru hanya bisa mengambil alih sesi lewat persetujuan pengawas (`device_requests`, DECISIONS #17); selama menunggu, sesi yang berjalan dikunci `second_device`.
 - Laporan pemicu kunci dari browser hanya menerima alasan `tab_hidden`, `window_blur`, `fullscreen_exit`, `page_hide`; `second_device` dan `manual` hanya dibuat server. Buka kunci hanya oleh pengawas ujian itu (`ExamPolicy::supervise`), dan sesi yang sudah lewat `deadline_at` tidak bisa dihidupkan lagi.
 - Daftar nama di S-02 hanya berisi nomor absen dan nama, tanpa nomor induk atau data lain.
-- Kode ujian (`access_token`) adalah satu-satunya gerbang masuk: hanya berlaku saat ujian `ready`/`open` dan `entry_open = true`, dan bisa dibuat ulang oleh pengawas. Rate limit di §9.
+- Kode ujian (`access_token`) adalah satu-satunya gerbang masuk: hanya berlaku saat ujian `ready`/`open` dan `entry_open = true`, dan bisa dibuat ulang oleh pengawas. Pengecualian (DECISIONS #37): perangkat yang memegang `device_token` sesi di ujian itu dikembalikan ke sesinya walau pintu ditutup atau ujian selesai (untuk melihat skor); tidak membuat sesi baru. Rate limit di §9.
 - Endpoint status (polling di lobi dan saat terkunci) hanya mengembalikan `{status, deadline_at, now}`, tanpa data lain. `now` (waktu server) dipakai browser untuk mengoreksi selisih jam perangkat.
 - Skor tidak dikirim ke browser kecuali `result_visibility = score`, hasil sudah dirilis (`results_released_at`), **dan** sesi sudah `submitted`/`expired`.
 - Pembahasan (`questions.explanation`) tidak pernah dikirim selama ujian.

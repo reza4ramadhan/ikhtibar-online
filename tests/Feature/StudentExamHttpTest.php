@@ -148,14 +148,23 @@ it('menyembunyikan skor sampai hasil dirilis', function () {
     asDevice(...$s)->postJson(route('student.exam.submit', $s[0]));
 
     asDevice(...$s)->get(route('student.exam', $s[0]))
-        ->assertOk()->assertSee('Jawaban terkirim')->assertSee('Dibagikan pengawas')->assertDontSee('50,00');
+        ->assertOk()->assertSee('Jawaban terkirim')->assertSee('setelah pengajar merilis hasil')
+        ->assertSee('http-equiv="refresh"', false)->assertDontSee('50,00');
 
     $exam = $this->exam->fresh();
     $exam->status = ExamStatus::Closed;
     $exam->results_released_at = CarbonImmutable::now();
     $exam->save();
 
-    asDevice(...$s)->get(route('student.exam', $s[0]))->assertSee('50,00');
+    asDevice(...$s)->get(route('student.exam', $s[0]))->assertSee('50,00')->assertDontSee('http-equiv="refresh"', false);
+});
+
+it('tidak memuat ulang S-06 kalau skor memang tidak ditampilkan', function () {
+    $s = startedSession($this->exam);
+    asDevice(...$s)->postJson(route('student.exam.submit', $s[0]));
+
+    asDevice(...$s)->get(route('student.exam', $s[0]))
+        ->assertSee('Tidak ditampilkan di aplikasi')->assertDontSee('http-equiv="refresh"', false);
 });
 
 it('membatasi polling status per sesi', function () {
