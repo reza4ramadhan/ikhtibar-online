@@ -193,7 +193,7 @@ Sebagian besar butir di bawah diperiksa otomatis oleh `php artisan ikhtibar:chec
   - otomatis mingguan (via scheduler),
   - **manual sebelum dan sesudah setiap periode ujian**.
 - Uji pemulihan backup minimal sekali sebelum go-live.
-- Terpasang: `php artisan ikhtibar:backup` (mysqldump → gzip → openssl AES-256, kata sandi `BACKUP_PASSWORD`, 8 file terbaru di `storage/app/backups`), terjadwal tiap Minggu 02.00 WITA. Salinan di luar server diunduh manual setelah setiap ujian. Prosedur pulih ada di `docs/DEPLOY.md` §C, sudah diuji di MySQL lokal; uji lagi di hosting sebelum go-live.
+- Terpasang: `php artisan ikhtibar:backup` (mysqldump → gzip → openssl AES-256, kata sandi `BACKUP_PASSWORD`, 8 file terbaru di `storage/app/backups`), terjadwal tiap Minggu 02.00 WITA. `ikhtibar:check` menggagalkan pemeriksaan kalau `BACKUP_PASSWORD` kurang dari 16 karakter (backup mingguan di server gagal karena ini sejak 2026-11-28 tanpa ketahuan). Salinan di luar server diunduh manual setelah setiap ujian. Prosedur pulih ada di `docs/DEPLOY.md` §C, sudah diuji di MySQL lokal; uji lagi di hosting sebelum go-live.
 
 ## 15. Checklist hari ujian
 

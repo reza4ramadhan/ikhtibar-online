@@ -81,7 +81,12 @@ class ProductionCheck extends Command
             || config('logging.default') === 'daily', 'Log harian', 'LOG_CHANNEL=daily (atau LOG_STACK=daily)');
         $this->expect((int) config('logging.channels.daily.max_files') >= 30, 'Log disimpan 30 hari', 'LOG_DAILY_DAYS='.config('logging.channels.daily.max_files'));
         $this->warnUnless(filled(config('services.deepseek.key')), 'DEEPSEEK_API_KEY terisi', 'tanpa ini tombol "Impor dari PDF" nonaktif');
-        $this->warnUnless(filled(config('backup.password')), 'BACKUP_PASSWORD terisi', 'dibutuhkan ikhtibar:backup');
+        // Wajib (SECURITY §14): dengan kata sandi pendek, backup mingguan gagal diam-diam di log.
+        $this->expect(
+            strlen((string) config('backup.password')) >= BackupDatabase::MIN_PASSWORD_LENGTH,
+            'BACKUP_PASSWORD minimal '.BackupDatabase::MIN_PASSWORD_LENGTH.' karakter',
+            'ikhtibar:backup menolak kata sandi kosong atau pendek; isi .env lalu php artisan config:cache',
+        );
         foreach (['Laravel\\Telescope\\TelescopeServiceProvider', 'Barryvdh\\Debugbar\\ServiceProvider'] as $debugTool) {
             $this->expect(! class_exists($debugTool), 'Tanpa '.explode('\\', $debugTool)[1], 'terpasang: hapus dari composer.json');
         }
