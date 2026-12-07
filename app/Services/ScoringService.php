@@ -16,6 +16,23 @@ use Illuminate\Support\Facades\DB;
  */
 class ScoringService
 {
+    /** Nilai remedial paling tinggi yang dipakai di nilai akhir (DECISIONS #41). */
+    public const REMEDIAL_MAX_SCORE = 60.0;
+
+    /**
+     * Nilai akhir siswa (DECISIONS #41): nilai ujian pertama, kecuali nilai remedial (dibatasi
+     * {@see self::REMEDIAL_MAX_SCORE}) lebih tinggi. Remedial tidak pernah menurunkan nilai.
+     */
+    public function finalScore(?float $main, ?float $remedial): ?float
+    {
+        if ($remedial === null) {
+            return $main;
+        }
+        $capped = min($remedial, self::REMEDIAL_MAX_SCORE);
+
+        return $main === null ? $capped : max($main, $capped);
+    }
+
     public function score(ExamSession $session): float
     {
         return DB::transaction(function () use ($session) {

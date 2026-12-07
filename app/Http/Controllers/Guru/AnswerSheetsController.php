@@ -22,7 +22,7 @@ class AnswerSheetsController extends Controller
 
         return view('guru.answer-sheets', [
             'exam' => $exam->load('subject:id,name', 'cohort:id,name'),
-            'rows' => $query->recap($exam)->where('present', true)->values(),
+            'attempts' => $query->attempts($exam),
             'questions' => $query->scoredQuestions($exam),
             'query' => $query,
         ]);

@@ -6,7 +6,9 @@ use App\Enums\ExamStatus;
 use App\Exports\Support\SafeStringBinder;
 use App\Models\Cohort;
 use App\Models\Exam;
+use App\Models\ExamSession;
 use App\Models\Period;
+use App\Services\ScoringService;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
@@ -43,10 +45,18 @@ class CohortPeriodRecapExport extends SafeStringBinder implements FromArray, Sho
 
     public function array(): array
     {
+        // Nilai akhir per ujian, termasuk remedial (DECISIONS #41).
         $scores = [];
+        $scoring = app(ScoringService::class);
         foreach ($this->exams as $exam) {
-            foreach ($exam->sessions()->whereNotNull('score')->get(['student_id', 'score']) as $s) {
-                $scores[$s->student_id][$exam->id] = (float) $s->score;
+            $byStudent = $exam->sessions()->whereNotNull('score')->get(['student_id', 'attempt', 'score'])->groupBy('student_id');
+            foreach ($byStudent as $studentId => $own) {
+                $main = $own->firstWhere('attempt', ExamSession::ATTEMPT_MAIN)?->score;
+                $remedial = $own->firstWhere('attempt', ExamSession::ATTEMPT_REMEDIAL)?->score;
+                $scores[$studentId][$exam->id] = $scoring->finalScore(
+                    $main !== null ? (float) $main : null,
+                    $remedial !== null ? (float) $remedial : null,
+                );
             }
         }
 

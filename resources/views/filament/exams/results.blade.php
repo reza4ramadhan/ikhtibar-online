@@ -29,13 +29,20 @@
                                     <td>{{ $r['roll'] }}</td>
                                     <td>
                                         @if ($r['present'] && $canEdit && $finished)
-                                            <button type="button" class="font-bold text-start hover:underline" wire:click="pickForCorrection({{ $r['student']->id }})"
+                                            <button type="button" class="font-bold text-start hover:underline" wire:click="pickForCorrection({{ $r['session']->id }})"
                                                     title="Perbaiki nilai siswa ini">{{ $r['name'] }}</button>
                                         @else
                                             <strong>{{ $r['name'] }}</strong>
                                         @endif
                                     </td>
-                                    <td class="tabular-nums whitespace-nowrap">{{ $r['score'] !== null ? $fmt($r['score']).' / 100' : '—' }}@if ($r['corrected']) <span title="Ada nilai yang diperbaiki manual">✎</span>@endif</td>
+                                    <td class="tabular-nums whitespace-nowrap">
+                                        {{ $r['score'] !== null ? $fmt($r['score']).' / 100' : '—' }}@if ($r['corrected']) <span title="Ada nilai yang diperbaiki manual">✎</span>@endif
+                                        @if ($r['remedial'])
+                                            <div class="text-xs ik-muted">pertama {{ $fmt($r['main_score']) }} · remedial {{ $r['remedial_score'] !== null ? $fmt($r['remedial_score']) : $r['remedial']->status->label() }}</div>
+                                        @elseif ($r['remedial_allowed'])
+                                            <div class="text-xs ik-muted">diizinkan remedial</div>
+                                        @endif
+                                    </td>
                                     <td class="tabular-nums whitespace-nowrap">
                                         @if ($r['started_at'])
                                             {{ $r['started_at']->setTimezone($tz)->format('H.i') }} – {{ $r['submitted_at'] ? $r['submitted_at']->setTimezone($tz)->format('H.i') : '…' }}
@@ -57,7 +64,7 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="text-xs ik-muted">✎ = ada nilai yang diperbaiki manual. Urut nomor absen. Klik jumlah kunci untuk melihat log dan alasan; klik nama siswa untuk memperbaiki nilainya.</div>
+                <div class="text-xs ik-muted">✎ = ada nilai yang diperbaiki manual. Skor siswa remedial = nilai akhir: nilai remedial paling tinggi {{ $fmt(\App\Services\ScoringService::REMEDIAL_MAX_SCORE) }}, tidak pernah lebih rendah dari nilai ujian pertama. Urut nomor absen. Klik jumlah kunci untuk melihat log dan alasan; klik nama siswa untuk memperbaiki nilainya.</div>
             </div>
 
             <div class="flex flex-col gap-6">
@@ -65,10 +72,10 @@
                     <form class="ik-card" wire:submit="saveCorrection">
                         <h2>Perbaiki nilai</h2>
                         <label class="ik-label">Siswa
-                            <select class="ik-field" wire:model.live="corrStudentId">
+                            <select class="ik-field" wire:model.live="corrSessionId">
                                 <option value="">Pilih siswa…</option>
-                                @foreach ($recap->where('present', true) as $r)
-                                    <option value="{{ $r['student']->id }}">{{ $r['roll'] }} – {{ $r['name'] }}</option>
+                                @foreach ($attempts as $at)
+                                    <option value="{{ $at['session']->id }}">{{ $at['row']['roll'] }} – {{ $at['row']['name'] }}{{ $at['remedial'] ? ' (remedial)' : '' }}</option>
                                 @endforeach
                             </select>
                         </label>
@@ -122,17 +129,21 @@
         <section class="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)] items-start">
             <div class="ik-card">
                 <h2>Siswa</h2>
-                @foreach ($recap->where('present', true) as $r)
-                    <button type="button" class="ik-list-btn" wire:key="v-{{ $r['student']->id }}" wire:click="$set('viewStudentId', {{ $r['student']->id }})"
-                            aria-current="{{ $viewStudentId === $r['student']->id ? 'true' : 'false' }}">
-                        <span>{{ $r['roll'] }} – {{ $r['name'] }}</span>
-                        <span class="ik-pill ik-pill-info tabular-nums">{{ $fmt($r['score']) }}</span>
+                @foreach ($attempts as $at)
+                    <button type="button" class="ik-list-btn" wire:key="v-{{ $at['session']->id }}" wire:click="$set('viewSessionId', {{ $at['session']->id }})"
+                            aria-current="{{ $viewSessionId === $at['session']->id ? 'true' : 'false' }}">
+                        <span>{{ $at['row']['roll'] }} – {{ $at['row']['name'] }}{{ $at['remedial'] ? ' · remedial' : '' }}</span>
+                        <span class="ik-pill ik-pill-info tabular-nums">{{ $fmt($at['score']) }}</span>
                     </button>
                 @endforeach
             </div>
             <div class="ik-card">
-                @if ($viewRow ?? null)
-                    <h2>{{ $viewRow['roll'] }} – {{ $viewRow['name'] }} · {{ $fmt($viewRow['score']) }} / 100</h2>
+                @if ($viewAttempt ?? null)
+                    @php($viewRow = $viewAttempt['row'])
+                    <h2>{{ $viewRow['roll'] }} – {{ $viewRow['name'] }}{{ $viewAttempt['remedial'] ? ' · remedial' : '' }} · {{ $fmt($viewAttempt['score']) }} / 100</h2>
+                    @if ($viewRow['remedial'])
+                        <div class="text-[13px] ik-muted">Nilai akhir {{ $fmt($viewRow['score']) }} (ujian pertama {{ $fmt($viewRow['main_score']) }}, remedial {{ $fmt($viewRow['remedial_score']) }}).</div>
+                    @endif
                     <div class="overflow-x-auto">
                         <table class="ik-table">
                             <thead><tr><th>No.</th><th>Soal</th><th>Jawaban</th><th>Kunci</th><th>Poin</th><th></th></tr></thead>
@@ -151,7 +162,7 @@
                                         <td class="tabular-nums whitespace-nowrap">{{ $fmt($a?->points_awarded !== null ? (float) $a->points_awarded : 0) }} / {{ $fmt((float) $q->points) }}@if ($a?->graded_by) ✎@endif</td>
                                         <td>
                                             @if ($canEdit && $finished)
-                                                <button type="button" class="ik-btn" wire:click="pickForCorrection({{ $viewRow['student']->id }}, {{ $q->id }})">Perbaiki</button>
+                                                <button type="button" class="ik-btn" wire:click="pickForCorrection({{ $viewAttempt['session']->id }}, {{ $q->id }})">Perbaiki</button>
                                             @endif
                                         </td>
                                     </tr>

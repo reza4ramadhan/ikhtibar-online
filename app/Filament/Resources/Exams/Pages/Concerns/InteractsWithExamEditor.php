@@ -37,7 +37,7 @@ trait InteractsWithExamEditor
         $pill = $status === ExamStatus::Draft ? 'ik-pill-bad' : 'ik-pill-ok';
 
         return new HtmlString('Editor ujian · <span class="ik-pill '.$pill.'">'.e($status->label()).'</span>'
-            .($status->questionsEditable() ? '' : ' · terkunci karena ujian sudah dimulai'));
+            .($this->exam()->questionsEditable() ? '' : ' · terkunci karena ujian sudah dimulai'));
     }
 
     protected function getHeaderActions(): array
@@ -46,7 +46,7 @@ trait InteractsWithExamEditor
             Action::make('preview')->label('Pratinjau')->color('gray')
                 ->url(fn () => route('filament.guru.exams.preview', $this->exam()), shouldOpenInNewTab: true),
             Action::make('saveDraft')->label('Simpan draf')->color('gray')
-                ->visible(fn () => $this->exam()->status->questionsEditable())
+                ->visible(fn () => $this->exam()->questionsEditable())
                 ->action(fn () => $this->saveDraft()),
             Action::make('close')->label('Tutup')->color('gray')
                 ->url(fn () => ExamResource::getUrl('index')),

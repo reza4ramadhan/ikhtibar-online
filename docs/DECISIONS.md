@@ -235,6 +235,28 @@ Perbaikan: `exam.css` dan tema guru mengimpor `@fontsource/amiri/400.css` dari p
 Atas keputusan pengguna. Ujian sering dibuka lobinya jauh sebelum dimulai, dan pemeriksaan lama menolak deploy selama ada ujian berstatus Siap. `ikhtibar:check --before-deploy` kini hanya menolak kalau ada ujian **Dibuka**, atau ujian **Siap yang sudah punya sesi siswa** (siswa menunggu di lobi). Lobi kosong ditampilkan sebagai baris "Lobi kosong (boleh deploy)".
 Risiko yang diterima: siswa yang sedang mengetik kode atau memilih nama tepat saat deploy melihat halaman pemeliharaan sebentar (±1 menit) dan perlu mencoba lagi; belum ada sesi yang terputus.
 
+### #40 — "Buka ulang ujian" kembali ke lobi dengan kode baru dan durasi penuh
+**Status:** Diterima (2026-12-07)
+Pengguna melaporkan siswa yang belum sempat ujian tidak mendapat waktu setelah ujian dibuka ulang. Sebelumnya "Buka ulang ujian" (G-10) langsung mengembalikan ujian ke Dibuka dengan waktu mulai semula, jadi siswa yang masuk belakangan mendapat sisa waktu dari putaran pertama, biasanya nol.
+Kini buka ulang:
+- mengembalikan ujian ke **Siap (lobi)** dengan **kode ujian baru** (kode lama tidak berlaku lagi), pintu masuk terbuka, dan rilis hasil dibatalkan;
+- waktu mulai dihitung ulang saat pengawas menekan **Mulai ujian**, sehingga semua siswa di lobi mendapat **durasi penuh** (rumus #11 tidak berubah, hanya `exams.started_at` yang baru);
+- sesi yang sudah dikumpulkan tetap beserta nilainya; perangkat mereka yang memasukkan kode baru kembali ke S-06 (#37);
+- soal **tetap terkunci** walau status Siap: `Exam::questionsEditable()` mensyaratkan `started_at` kosong, dan `started_at` putaran sebelumnya baru diganti saat mulai lagi. "Kembalikan ke Draf" dan "Edit soal" disembunyikan di lobi ini;
+- audit log `exam.reopened` mencatat alasan, waktu mulai sebelumnya, jumlah sesi selesai, dan bahwa kode dibuat ulang.
+Ini juga dipakai untuk **ujian susulan** (siswa yang tidak hadir). Waktu mulai putaran pertama tetap terlihat di audit log dan di `exam_sessions.started_at` tiap siswa.
+
+### #41 — Remedial di ujian yang sama, soal sama, nilai akhir maksimal 60
+**Status:** Diterima (2026-12-07)
+Keputusan pengguna: remedial memakai **ujian yang sama dengan soal yang sama**, dan nilai akhirnya adalah **nilai remedial dengan batas 60, tetapi kalau nilai remedial lebih rendah dari ujian pertama, yang dipakai nilai ujian pertama**: `nilai akhir = max(pertama, min(remedial, 60))`. Pilihan lain yang ditimbang: remedial sebagai ujian terpisah lewat Duplikat (soal bisa diganti), dan nilai tertinggi tanpa batas.
+- **Skema:** `exam_sessions.attempt` (1 = ujian pertama termasuk susulan, 2 = remedial) dan `exam_sessions.remedial_allowed_at` di sesi pertama; unik `(exam_id, student_id, attempt)`. Keduanya tidak fillable. Nilai pertama tidak pernah ditimpa.
+- **Alur:** di G-10, "Buka ulang ujian" (#40) kini punya daftar "Izinkan remedial" berisi siswa yang sudah mengumpulkan dan belum pernah remedial; siswa dengan nilai di bawah 60 tercentang otomatis. Ujian kembali ke lobi dengan kode baru. Siswa yang diizinkan memasukkan kode, memilih namanya (bertanda "remedial" di S-02), dan mendapat sesi remedial; perangkat yang masih memegang sesi pertamanya dibawa ke daftar nama, bukan ke S-06. Siswa lain yang sudah mengumpulkan tetap tidak bisa memilih namanya. Remedial hanya sekali per siswa.
+- **Nilai:** `ScoringService::finalScore()`. Rekap G-10 menampilkan nilai akhir dengan baris kecil "pertama · remedial"; Excel lembar Rekap menambah kolom "Nilai ujian pertama" dan "Nilai remedial" di ujung (kolom GUIDE §9 tidak berubah), dan lembar Jawaban menambah kolom "Ujian"; rekap per periode dan S-06 memakai nilai akhir. "Jawaban per siswa", "Perbaiki nilai", dan lembar jawaban cetak memilih per sesi, jadi sesi remedial bisa diperiksa dan diperbaiki terpisah. "Perbaiki kunci" menilai ulang kedua sesi.
+- **Analisis butir** hanya memakai ujian pertama, karena peserta remedial sudah pernah melihat soalnya.
+- G-08 menampilkan sesi remedial sebagai sesi siswa itu, dengan label "· remedial".
+Prototype tidak punya frame remedial; tampilannya memakai komponen G-10 yang ada (modal Filament dengan tema, pil, teks `ik-muted`).
+Batas 60 ditulis sebagai konstanta `ScoringService::REMEDIAL_MAX_SCORE`; kalau lembaga mengubahnya, nilai akhir lama ikut berubah karena dihitung saat ditampilkan.
+
 ---
 
 ## Pertanyaan terbuka

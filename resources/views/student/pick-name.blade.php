@@ -21,7 +21,7 @@
                     <label class="name-option" data-label="{{ $s['label'] }}" x-show="matches($el.dataset.label)">
                         <input type="radio" name="student_id" value="{{ $s['id'] }}" data-label="{{ $s['label'] }}"
                                @checked(old('student_id') == $s['id']) @change="select($event.target.dataset.label)">
-                        <span>{{ $s['label'] }} @if ($s['taken'])<small class="taken">sedang dipakai</small>@endif</span>
+                        <span>{{ $s['label'] }} @if ($s['taken'])<small class="taken">sedang dipakai</small>@elseif ($s['remedial'])<small class="taken">remedial</small>@endif</span>
                     </label>
                 @empty
                     <p class="muted">Belum ada siswa di kelas ini. Hubungi pengawas.</p>

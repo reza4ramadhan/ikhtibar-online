@@ -49,7 +49,7 @@ class ExamForm
     /** Info & soal tidak bisa diubah setelah ujian dimulai (GUIDE §5 aturan 9). */
     public static function locked(?Exam $record): bool
     {
-        return $record !== null && ! $record->status->questionsEditable();
+        return $record !== null && ! $record->questionsEditable();
     }
 
     /** Pengampu hanya boleh diganti admin, dan hanya ke akun guru aktif (termasuk Pengawas Umum). */

@@ -5,21 +5,25 @@
 @section('body')
 @php($fmt = fn ($n) => \App\Filament\Resources\Exams\Pages\ExamResults::fmt($n))
 <div class="preview-banner no-print" x-data="printPage">
-    <span><strong>Lembar jawaban per siswa</strong> · {{ $rows->count() }} siswa · pilih "Simpan sebagai PDF" di jendela cetak</span>
+    <span><strong>Lembar jawaban per siswa</strong> · {{ $attempts->pluck('row.student.id')->unique()->count() }} siswa · pilih "Simpan sebagai PDF" di jendela cetak</span>
     <button type="button" class="btn" @click="print">Cetak / simpan PDF</button>
 </div>
 <main class="sheets">
-    @forelse ($rows as $r)
+    @forelse ($attempts as $attempt)
+        @php($r = $attempt['row'])
         <section class="sheet">
             <header class="sheet-head">
                 <div>
                     <div class="caption">{{ $exam->title }} · {{ $exam->cohort->name }}</div>
-                    <h1>{{ $r['roll'] }} – {{ $r['name'] }}</h1>
-                    <div class="small muted">Nomor induk: {{ $r['student_number'] ?? '—' }} · {{ $r['status'] }}</div>
+                    <h1>{{ $r['roll'] }} – {{ $r['name'] }}@if ($attempt['remedial']) · Remedial @endif</h1>
+                    <div class="small muted">
+                        Nomor induk: {{ $r['student_number'] ?? '—' }} · {{ $query->statusLabel($attempt['session']) }}
+                        @if ($r['remedial']) · nilai akhir {{ $fmt($r['score']) }} @endif
+                    </div>
                 </div>
-                <div class="sheet-score">{{ $fmt($r['score']) }}<span>/ 100</span></div>
+                <div class="sheet-score">{{ $fmt($attempt['score']) }}<span>/ 100</span></div>
             </header>
-            @php($answers = $query->answersFor($r['session']))
+            @php($answers = $query->answersFor($attempt['session']))
             <table class="sheet-table">
                 <thead><tr><th>No.</th><th>Soal</th><th>Jawaban</th><th>Kunci</th><th>Poin</th></tr></thead>
                 <tbody>

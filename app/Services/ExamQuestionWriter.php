@@ -59,7 +59,7 @@ class ExamQuestionWriter
      */
     public function sync(Exam $exam, array $state, User $author, ?array $knownIds = null): void
     {
-        if (! $exam->status->questionsEditable()) {
+        if (! $exam->questionsEditable()) {
             throw new QuestionLockedException;
         }
 

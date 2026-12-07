@@ -12,7 +12,12 @@
         @if ($isLobby)
             <div class="ik-notice ik-inset">
                 Siswa yang memasukkan kode <code class="ik-code font-bold">{{ $exam->access_token }}</code> menunggu di lobi.
-                Soal masih bisa diedit. Tekan <strong>Mulai ujian</strong> saat semua siap; waktu {{ $exam->duration_minutes }} menit
+                @if ($exam->isReopenedLobby())
+                    Ujian ini dibuka ulang: siswa yang sudah mengumpulkan tetap tercatat selesai, dan soal tetap terkunci.
+                @else
+                    Soal masih bisa diedit.
+                @endif
+                Tekan <strong>Mulai ujian</strong> saat semua siap; waktu {{ $exam->duration_minutes }} menit
                 berjalan serentak, siswa yang terlambat mendapat sisa waktu.
             </div>
         @endif

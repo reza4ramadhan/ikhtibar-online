@@ -77,7 +77,7 @@ class EditExamQuestions extends Page
 
     public function readOnly(): bool
     {
-        return ! $this->exam()->status->questionsEditable();
+        return ! $this->exam()->questionsEditable();
     }
 
     private function loadState(): void

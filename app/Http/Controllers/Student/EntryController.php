@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Student;
 
 use App\Enums\DeviceRequestStatus;
+use App\Enums\SessionStatus;
 use App\Exceptions\ExamEntryException;
 use App\Http\Controllers\Controller;
 use App\Models\DeviceRequest;
@@ -96,8 +97,10 @@ class EntryController extends Controller
         // Perangkat ini sudah punya sesi di ujian ini (mis. tab tertutup): lanjutkan, juga setelah
         // pintu masuk ditutup atau ujian selesai, supaya siswa bisa melihat skor yang dirilis
         // (DECISIONS #37). Tanpa cookie perangkat yang cocok, kode tetap hanya berlaku saat masuk dibuka.
+        // Siswa yang diizinkan remedial justru lanjut ke daftar nama untuk membuat sesi remedial (#41).
         $known = $this->lifecycle->findByAccessTokenForReturn($data['code']);
-        if ($known && ($existing = $this->existingSession($request, $known))) {
+        if ($known && ($existing = $this->existingSession($request, $known))
+            && ! ($known->acceptsEntry() && $this->lifecycle->remedialAvailable($known, $existing->student))) {
             return redirect()->route('student.exam', $existing);
         }
 
@@ -121,6 +124,11 @@ class EntryController extends Controller
         }
 
         $takenIds = $exam->sessions()->pluck('student_id')->flip();
+        // Diizinkan remedial dan belum punya sesi remedial: nama bisa dipilih lagi (DECISIONS #41).
+        $remedialIds = $exam->sessions()->where('attempt', ExamSession::ATTEMPT_MAIN)->whereNotNull('remedial_allowed_at')
+            ->whereIn('status', [SessionStatus::Submitted, SessionStatus::Expired])
+            ->whereNotIn('student_id', $exam->sessions()->where('attempt', ExamSession::ATTEMPT_REMEDIAL)->select('student_id'))
+            ->pluck('student_id')->flip();
 
         // Hanya nomor absen dan nama (SECURITY §5).
         $students = Student::query()
@@ -131,7 +139,8 @@ class EntryController extends Controller
             ->map(fn (Student $s) => [
                 'id' => $s->id,
                 'label' => $s->displayName(),
-                'taken' => $takenIds->has($s->id),
+                'taken' => $takenIds->has($s->id) && ! $remedialIds->has($s->id),
+                'remedial' => $remedialIds->has($s->id),
             ]);
 
         return view('student.pick-name', [
@@ -154,8 +163,9 @@ class EntryController extends Controller
         $student = Student::query()->where('cohort_id', $exam->cohort_id)->find($data['student_id']);
 
         // Nama sudah dipakai di perangkat lain: kirim permintaan izin ke pengawas (S-02, Fase 2).
-        $taken = $student ? $exam->sessions()->where('student_id', $student->id)->first() : null;
-        if ($taken !== null) {
+        // Siswa yang diizinkan remedial tidak termasuk: ia mendapat sesi remedial baru (DECISIONS #41).
+        $taken = $student ? $this->lifecycle->currentSession($exam, $student) : null;
+        if ($taken !== null && ! $this->lifecycle->remedialAvailable($exam, $student)) {
             try {
                 [, $token] = $this->integrity->requestDevice($taken, $request->ip(), $request->userAgent());
             } catch (\InvalidArgumentException $e) {

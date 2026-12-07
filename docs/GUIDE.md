@@ -104,6 +104,7 @@ Terpasang (Fase 2): pemicu di `resources/js/exam.js` (`armLockTriggers`), endpoi
 
 - Pilihan ganda dinilai otomatis saat submit: `skor = (jumlah poin benar / total poin) × 100`, dua desimal, skala 0–100 (sama dengan rekap nilai yang dipakai sekarang).
 - Bobot per soal: `questions.points` (default 1). Blok `info` tidak dihitung. Soal `true_false` dinilai seperti pilihan ganda.
+- Remedial (DECISIONS #41): di ujian yang sama dengan soal yang sama, lewat "Buka ulang ujian" (G-10) dengan siswa yang dipilih; sekali per siswa. Nilai akhir = `max(nilai pertama, min(nilai remedial, 60))` (`ScoringService::finalScore`), dipakai di rekap G-10, ekspor, rekap per periode, dan S-06. Analisis butir hanya memakai ujian pertama.
 - Perbaikan manual (G-10 "Perbaiki nilai"): `answers.points_awarded` diisi pengajar dan `answers.graded_by` terisi; `ScoringService` mempertahankan poin manual saat menilai ulang (mis. setelah "Perbaiki kunci"). Logika ada di `ResultsService`.
 - Esai (Fase 4, **ditunda**, DECISIONS #20): `points_awarded` diisi pengajar. Skor akhir baru final setelah semua esai dikoreksi (`exam_sessions.grading_status`).
 - Logika penilaian ada di **satu service class** (`App\Services\ScoringService`) dan wajib punya test.

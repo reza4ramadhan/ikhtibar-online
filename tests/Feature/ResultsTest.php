@@ -3,6 +3,7 @@
 use App\Enums\ExamStatus;
 use App\Enums\GradingStatus;
 use App\Enums\ResultVisibility;
+use App\Enums\SessionStatus;
 use App\Exports\CohortPeriodRecapExport;
 use App\Exports\ExamResultsExport;
 use App\Filament\Resources\Exams\ExamResource;
@@ -98,13 +99,59 @@ it('rilis hasil membuat nilai final; siswa melihat skor; koreksi setelahnya teta
         ->and((float) $this->sA->fresh()->score)->toBe(75.0);
 });
 
-it('membuka ulang ujian dengan alasan dan membatalkan rilis', function () {
+it('membuka ulang ujian ke lobi dengan kode baru dan membatalkan rilis (DECISIONS #40)', function () {
+    $oldCode = $this->exam->access_token;
     app(ResultsService::class)->release($this->exam);
-    app(ResultsService::class)->reopen($this->exam->fresh(), 'Terlanjur diakhiri sebelum waktunya.');
+    app(ResultsService::class)->reopen($this->exam->fresh(), 'Ujian susulan untuk yang belum hadir.');
 
-    expect($this->exam->fresh())->status->toBe(ExamStatus::Open)
+    $exam = $this->exam->fresh();
+    expect($exam)->status->toBe(ExamStatus::Ready)
         ->results_released_at->toBeNull()
-        ->entry_open->toBeTrue();
+        ->entry_open->toBeTrue()
+        ->and($exam->access_token)->not->toBe($oldCode)
+        ->and($exam->isReopenedLobby())->toBeTrue();
+
+    // Kode lama tidak berlaku lagi; kode baru membuka lobi.
+    $lifecycle = app(ExamLifecycle::class);
+    expect($lifecycle->findByAccessToken($oldCode))->toBeNull()
+        ->and($lifecycle->findByAccessToken($exam->access_token)?->id)->toBe($exam->id);
+
+    $log = Activity::where('event', 'exam.reopened')->sole();
+    expect($log->properties['finished_sessions'])->toBe(2)
+        ->and($log->properties['token_regenerated'])->toBeTrue();
+});
+
+it('siswa yang belum mengerjakan mendapat durasi penuh setelah ujian dibuka ulang dan dimulai lagi (DECISIONS #40)', function () {
+    $this->travel(3)->hours(); // Jauh melewati durasi putaran pertama.
+    app(ResultsService::class)->reopen($this->exam->fresh(), 'Ujian susulan untuk yang belum hadir.');
+
+    $lifecycle = app(ExamLifecycle::class);
+    [$sBilal] = $lifecycle->join($this->exam->fresh(), $this->bilal);
+    expect($sBilal->status)->toBe(SessionStatus::Waiting);
+
+    $lifecycle->start($this->exam->fresh());
+    $sBilal->refresh();
+    expect($sBilal->status)->toBe(SessionStatus::Active)
+        ->and((int) round(now()->diffInMinutes($sBilal->deadline_at)))->toBe($this->exam->duration_minutes);
+
+    // Jawaban putaran pertama tetap.
+    expect($this->sA->fresh()->status)->toBe(SessionStatus::Submitted)
+        ->and((float) $this->sA->fresh()->score)->toBe(100.0);
+});
+
+it('soal tetap terkunci dan tidak bisa kembali ke Draf di lobi hasil buka ulang (DECISIONS #40)', function () {
+    app(ResultsService::class)->reopen($this->exam->fresh(), 'Ujian susulan untuk yang belum hadir.');
+    $exam = $this->exam->fresh();
+
+    expect($exam->questionsEditable())->toBeFalse()
+        ->and($this->q1->fresh()->isEditable())->toBeFalse()
+        ->and(fn () => app(ExamLifecycle::class)->backToDraft($exam))->toThrow(InvalidArgumentException::class, 'pernah dimulai');
+
+    // Setelah mulai lagi dan ditutup, buka ulang lagi tetap bisa.
+    app(ExamLifecycle::class)->start($exam);
+    app(ExamLifecycle::class)->close($exam->fresh());
+    app(ResultsService::class)->reopen($exam->fresh(), 'Putaran ketiga.');
+    expect($exam->fresh()->status)->toBe(ExamStatus::Ready);
 });
 
 it('ekspor Excel: kolom GUIDE §9, siswa tidak hadir, dan teks tidak pernah jadi formula', function () {
@@ -123,7 +170,7 @@ it('ekspor Excel: kolom GUIDE §9, siswa tidak hadir, dan teks tidak pernah jadi
 
     $jawaban = $book->getSheetByName('Jawaban')->toArray();
     expect($jawaban)->toHaveCount(1 + 2 * 2) // judul + 2 siswa hadir × 2 soal
-        ->and($jawaban[0])->toBe(['No', 'Nama', 'Soal', 'Jawaban', 'Kunci', 'Benar', 'Poin', 'Poin maks', 'Diperbaiki manual']);
+        ->and($jawaban[0])->toBe(['No', 'Nama', 'Soal', 'Jawaban', 'Kunci', 'Benar', 'Poin', 'Poin maks', 'Diperbaiki manual', 'Ujian']);
     unlink($path);
 });
 
@@ -145,7 +192,7 @@ it('halaman Hasil: pengampu memperbaiki nilai; pengawas hanya melihat', function
     Livewire::test(ExamResults::class, ['record' => $this->exam->getRouteKey()])
         ->assertSee('Dipaksa kumpul')
         ->assertSee('Tidak hadir')
-        ->set('corrStudentId', $this->ahmad->id)
+        ->set('corrSessionId', $this->sB->id)
         ->set('corrQuestionId', $this->q2->id)
         ->set('corrPoints', '1.5')
         ->set('corrNote', 'Sebagian benar.')
@@ -158,7 +205,7 @@ it('halaman Hasil: pengampu memperbaiki nilai; pengawas hanya melihat', function
     $this->actingAs($pengawas);
     $this->get(ExamResource::getUrl('results', ['record' => $this->exam]))->assertOk()->assertDontSee('Simpan perbaikan nilai');
     Livewire::test(ExamResults::class, ['record' => $this->exam->getRouteKey()])
-        ->set('corrStudentId', $this->ahmad->id)->set('corrQuestionId', $this->q2->id)
+        ->set('corrSessionId', $this->sB->id)->set('corrQuestionId', $this->q2->id)
         ->set('corrPoints', '3')->set('corrNote', 'Coba-coba saja')
         ->call('saveCorrection')->assertForbidden();
 });
