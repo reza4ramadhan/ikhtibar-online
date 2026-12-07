@@ -31,7 +31,7 @@ class ExamActions
     public static function backToDraft(): Action
     {
         return Action::make('backToDraft')->label('Kembalikan ke Draf')->color('gray')
-            ->visible(fn (Exam $record) => $record->status === ExamStatus::Ready && Gate::allows('update', $record))
+            ->visible(fn (Exam $record) => $record->status === ExamStatus::Ready && ! $record->isReopenedLobby() && Gate::allows('update', $record))
             ->requiresConfirmation()
             ->modalDescription('Siswa baru tidak bisa masuk. Siswa yang sudah di lobi tetap menunggu.')
             ->action(fn (Exam $record) => static::run(fn () => app(ExamLifecycle::class)->backToDraft($record), 'Ujian kembali ke Draf'));

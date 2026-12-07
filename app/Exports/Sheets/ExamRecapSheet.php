@@ -23,7 +23,7 @@ class ExamRecapSheet extends SafeStringBinder implements FromArray, ShouldAutoSi
 
     public function headings(): array
     {
-        return ['No', 'Nomor Induk', 'Nama', 'Nilai', 'Status', 'Jumlah kunci', 'Nilai diperbaiki manual'];
+        return ['No', 'Nomor Induk', 'Nama', 'Nilai', 'Status', 'Jumlah kunci', 'Nilai diperbaiki manual', 'Nilai ujian pertama', 'Nilai remedial'];
     }
 
     public function array(): array
@@ -36,6 +36,9 @@ class ExamRecapSheet extends SafeStringBinder implements FromArray, ShouldAutoSi
             $r['present'] ? 'Hadir' : 'Tidak hadir',
             $r['present'] ? $r['lock_count'] : null,
             $r['corrected'] ? 'Ya' : '',
+            // Nilai = nilai akhir; dua kolom ini hanya terisi kalau siswa ikut remedial (DECISIONS #41).
+            $r['remedial'] ? $r['main_score'] : null,
+            $r['remedial'] ? $r['remedial_score'] : null,
         ])->all();
     }
 }

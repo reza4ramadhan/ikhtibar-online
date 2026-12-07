@@ -36,7 +36,7 @@ class QuestionImporter
     /** @param  string  $storedPath  path di disk `local` (nama acak) */
     public function start(Exam $exam, string $storedPath, string $originalName, User $user): ImportBatch
     {
-        if (! $exam->status->questionsEditable()) {
+        if (! $exam->questionsEditable()) {
             Storage::disk('local')->delete($storedPath);
 
             throw new QuestionLockedException;
@@ -72,7 +72,7 @@ class QuestionImporter
         $batch->save();
 
         $exam = $batch->exam;
-        if (! $exam->status->questionsEditable()) {
+        if (! $exam->questionsEditable()) {
             $this->fail($batch, 'Ujian sudah dimulai, jadi soal tidak bisa ditambahkan lagi.');
 
             return false;

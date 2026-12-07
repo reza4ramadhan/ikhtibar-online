@@ -135,4 +135,20 @@ class Exam extends Model
     {
         return $this->status->acceptsEntry() && $this->entry_open;
     }
+
+    /**
+     * Soal boleh diedit hanya sebelum ujian pernah dimulai (GUIDE §5 aturan 9). Ujian yang dibuka
+     * ulang kembali Siap tetapi `started_at` tetap terisi sampai mulai lagi, jadi soal tetap
+     * terkunci karena sudah ada jawaban yang dinilai (DECISIONS #40).
+     */
+    public function questionsEditable(): bool
+    {
+        return $this->status->questionsEditable() && $this->started_at === null;
+    }
+
+    /** Ujian Siap hasil "Buka ulang ujian": lobi putaran berikutnya (DECISIONS #40). */
+    public function isReopenedLobby(): bool
+    {
+        return $this->status === ExamStatus::Ready && $this->started_at !== null;
+    }
 }

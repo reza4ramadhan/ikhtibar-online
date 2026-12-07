@@ -62,6 +62,9 @@ class ExamLifecycle
             throw ExamEntryException::notInCohort();
         }
 
+        // Sudah mengerjakan ujian pertama dan diizinkan remedial: sesi remedial (DECISIONS #41).
+        $attempt = $this->remedialAvailable($exam, $student) ? ExamSession::ATTEMPT_REMEDIAL : ExamSession::ATTEMPT_MAIN;
+
         $rawToken = bin2hex(random_bytes(32));
 
         $session = new ExamSession([
@@ -70,6 +73,7 @@ class ExamLifecycle
         ]);
         $session->exam()->associate($exam);
         $session->student()->associate($student);
+        $session->attempt = $attempt;
         $session->status = SessionStatus::Waiting;
         $session->joined_at = CarbonImmutable::now();
         $session->last_seen_at = CarbonImmutable::now();
@@ -87,6 +91,26 @@ class ExamLifecycle
         }
 
         return [$session, $rawToken];
+    }
+
+    /** Sesi siswa yang sedang berlaku di ujian ini: remedial kalau ada, selain itu ujian pertama. */
+    public function currentSession(Exam $exam, Student $student): ?ExamSession
+    {
+        return $exam->sessions()->where('student_id', $student->id)->orderByDesc('attempt')->first();
+    }
+
+    /**
+     * Siswa boleh membuat sesi remedial: ujian pertamanya sudah dikumpulkan, pengajar mengizinkan
+     * remedial saat membuka ulang ujian, dan sesi remedial belum ada (DECISIONS #41).
+     */
+    public function remedialAvailable(Exam $exam, Student $student): bool
+    {
+        $current = $this->currentSession($exam, $student);
+
+        return $current !== null
+            && $current->attempt === ExamSession::ATTEMPT_MAIN
+            && $current->remedial_allowed_at !== null
+            && $current->status->isFinished();
     }
 
     /** Pengawas menekan "Mulai ujian" di lobi (G-08 Lobi). */
@@ -230,6 +254,9 @@ class ExamLifecycle
     {
         if ($exam->status !== ExamStatus::Ready) {
             throw new InvalidArgumentException('Hanya ujian berstatus Siap yang bisa dikembalikan ke Draf.');
+        }
+        if ($exam->isReopenedLobby()) {
+            throw new InvalidArgumentException('Ujian yang sudah pernah dimulai tidak bisa kembali ke Draf.');
         }
 
         $exam->status = ExamStatus::Draft;

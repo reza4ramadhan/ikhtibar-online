@@ -26,6 +26,9 @@
                 <div class="caption">Skor</div>
                 @if ($score !== null)
                     <div class="stat-value">{{ $score }}</div>
+                    @if ($session->isRemedial())
+                        <div class="small muted">Nilai akhir setelah remedial</div>
+                    @endif
                 @elseif ($awaitingRelease ?? false)
                     <div class="small">Tampil di sini setelah pengajar merilis hasil. Biarkan halaman ini terbuka, atau masukkan kode ujian lagi nanti.</div>
                 @else

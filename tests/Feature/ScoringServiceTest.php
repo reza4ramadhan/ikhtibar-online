@@ -78,3 +78,15 @@ it('memberi 0 tanpa error kalau ujian tidak punya soal bernilai', function () {
 
     expect(app(ScoringService::class)->score($session))->toBe(0.0);
 });
+
+it('nilai akhir remedial: maksimal 60, tidak pernah menurunkan nilai ujian pertama (DECISIONS #41)', function (?float $main, ?float $remedial, ?float $final) {
+    expect(app(ScoringService::class)->finalScore($main, $remedial))->toBe($final);
+})->with([
+    'tanpa remedial' => [45.0, null, 45.0],
+    'remedial tinggi dibatasi 60' => [40.0, 90.0, 60.0],
+    'remedial tepat 60' => [40.0, 60.0, 60.0],
+    'remedial di bawah 60, lebih tinggi dari pertama' => [40.0, 55.5, 55.5],
+    'remedial lebih rendah: tetap nilai pertama' => [40.0, 30.0, 40.0],
+    'nilai pertama di atas 60 tidak turun' => [65.0, 90.0, 65.0],
+    'tidak hadir' => [null, null, null],
+]);

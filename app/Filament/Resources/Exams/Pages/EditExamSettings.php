@@ -70,7 +70,7 @@ class EditExamSettings extends Page
 
         $exam = $this->exam();
         // Pengacakan & penutupan soal hanya bisa diubah sebelum ujian dimulai.
-        if ($exam->status->questionsEditable()) {
+        if ($exam->questionsEditable()) {
             $exam->fill([
                 'shuffle_questions' => $this->shuffle_questions,
                 'shuffle_options' => $this->shuffle_options,
@@ -120,7 +120,7 @@ class EditExamSettings extends Page
             'cohortChosen' => $exam->cohort_id !== null,
             'scored' => $scored,
             'complete' => max(0, $scored - $brokenQuestions),
-            'editable' => $exam->status->questionsEditable(),
+            'editable' => $exam->questionsEditable(),
             'teachers' => User::query()->where('is_active', true)->where('id', '!=', $exam->created_by)
                 ->orderBy('name')->get(['id', 'name']),
         ];

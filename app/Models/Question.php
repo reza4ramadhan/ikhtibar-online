@@ -85,7 +85,7 @@ class Question extends Model
 
     public function isEditable(): bool
     {
-        return self::$editGuardDisabled || $this->exam->status->questionsEditable();
+        return self::$editGuardDisabled || $this->exam->questionsEditable();
     }
 
     public function assertEditable(): void

@@ -141,6 +141,7 @@ Validasi kelengkapan (G-06 "Cek kelengkapan"): soal `mcq` punya teks, minimal 2 
 |---|---|---|
 | exam_id | FK exams | |
 | student_id | FK students | |
+| attempt | tinyint unsigned, default 1 | 1 = ujian pertama (termasuk susulan), 2 = remedial (DECISIONS #41). Tidak fillable |
 | status | enum `waiting`,`active`,`locked`,`submitted`,`expired` | index(exam_id, status). `waiting` = di lobi |
 | joined_at | timestamp | Saat siswa memilih nama |
 | started_at | timestamp, nullable | Saat sesi menjadi `active` |
@@ -157,9 +158,12 @@ Validasi kelengkapan (G-06 "Cek kelengkapan"): soal `mcq` punya teks, minimal 2 
 | layout | json, nullable | Dibuat saat sesi `active`: `{ "questions": [id...], "options": { "qid": [optId...] } }` |
 | score | decimal(5,2), nullable | 0–100 |
 | grading_status | enum `pending`,`auto_graded`,`final`, default `pending` | |
-| | unique(exam_id, student_id) | Satu sesi per siswa per ujian |
+| remedial_allowed_at | timestamp, nullable | Diisi di sesi `attempt = 1` saat pengajar mengizinkan remedial lewat "Buka ulang ujian" (DECISIONS #41). Tidak fillable |
+| | unique(exam_id, student_id, attempt) | Paling banyak satu sesi ujian pertama dan satu sesi remedial per siswa per ujian |
 
-Rumus waktu: `deadline_at = min(exams.ends_at, exams.started_at + duration_minutes + extra_minutes)`. Siswa yang bergabung terlambat mendapat sisa waktu yang sama dengan teman-temannya.
+Rumus waktu: `deadline_at = min(exams.ends_at, exams.started_at + duration_minutes + extra_minutes)`. Siswa yang bergabung terlambat mendapat sisa waktu yang sama dengan teman-temannya. "Buka ulang ujian" mengembalikan ujian ke lobi, dan `exams.started_at` diganti saat pengawas menekan "Mulai ujian" lagi, sehingga putaran susulan/remedial mendapat durasi penuh (DECISIONS #40).
+
+Nilai akhir siswa = nilai sesi `attempt = 1`, kecuali nilai remedial yang dibatasi 60 lebih tinggi: `max(pertama, min(remedial, 60))` (`ScoringService::finalScore`, DECISIONS #41).
 
 ### answers
 | Kolom | Tipe | Catatan |

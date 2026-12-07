@@ -15,41 +15,68 @@ use Illuminate\Support\Collection;
 /** Data hasil satu ujian untuk halaman G-10 dan ekspor Excel (sumber yang sama). */
 class ExamResultsQuery
 {
+    public function __construct(private readonly ScoringService $scoring) {}
+
     /**
      * Satu baris per siswa: peserta kelas yang aktif, plus siswa nonaktif yang ikut ujian.
+     * `session` = ujian pertama (termasuk susulan), `remedial` = sesi remedial, `score` = nilai
+     * akhir (DECISIONS #41); `main_score` dan `remedial_score` = nilai masing-masing sesi.
      *
      * @return Collection<int, array<string, mixed>>
      */
     public function recap(Exam $exam): Collection
     {
-        $sessions = $exam->sessions()
+        $byStudent = $exam->sessions()
             ->withCount(['answers as corrected_count' => fn ($q) => $q->whereNotNull('graded_by')])
-            ->get()->keyBy('student_id');
+            ->get()->groupBy('student_id');
 
         return Student::query()
             ->where('cohort_id', $exam->cohort_id)
-            ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $sessions->keys()))
+            ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $byStudent->keys()))
             ->orderBy('roll_number')
             ->get()
-            ->map(function (Student $student) use ($sessions) {
+            ->map(function (Student $student) use ($byStudent) {
+                $own = $byStudent->get($student->id, collect());
                 /** @var ExamSession|null $s */
-                $s = $sessions->get($student->id);
+                $s = $own->firstWhere('attempt', ExamSession::ATTEMPT_MAIN);
+                /** @var ExamSession|null $r */
+                $r = $own->firstWhere('attempt', ExamSession::ATTEMPT_REMEDIAL);
+                $main = $s?->score !== null ? (float) $s->score : null;
+                $remedial = $r?->score !== null ? (float) $r->score : null;
 
                 return [
                     'student' => $student,
                     'session' => $s,
+                    'remedial' => $r,
                     'roll' => $student->roll_number,
                     'name' => $student->name,
                     'student_number' => $student->student_number,
                     'present' => $s !== null,
-                    'score' => $s?->score !== null ? (float) $s->score : null,
-                    'corrected' => ($s?->corrected_count ?? 0) > 0,
+                    'main_score' => $main,
+                    'remedial_score' => $remedial,
+                    'score' => $this->scoring->finalScore($main, $remedial),
+                    'remedial_allowed' => $s?->remedial_allowed_at !== null,
+                    'corrected' => $own->sum('corrected_count') > 0,
                     'started_at' => $s?->started_at,
                     'submitted_at' => $s?->submitted_at,
-                    'lock_count' => $s?->lock_count ?? 0,
+                    'lock_count' => $own->sum('lock_count'),
                     'status' => $this->statusLabel($s),
                 ];
             });
+    }
+
+    /**
+     * Semua sesi yang hadir, satu entri per sesi (ujian pertama lalu remedial), untuk tab
+     * "Jawaban per siswa", ekspor jawaban, dan lembar jawaban cetak.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function attempts(Exam $exam): Collection
+    {
+        return $this->recap($exam)->where('present', true)->flatMap(fn (array $r) => array_values(array_filter([
+            ['row' => $r, 'session' => $r['session'], 'remedial' => false, 'score' => $r['main_score']],
+            $r['remedial'] ? ['row' => $r, 'session' => $r['remedial'], 'remedial' => true, 'score' => $r['remedial_score']] : null,
+        ])))->values();
     }
 
     public function statusLabel(?ExamSession $s): string

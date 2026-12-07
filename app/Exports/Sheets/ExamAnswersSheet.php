@@ -22,7 +22,7 @@ class ExamAnswersSheet extends SafeStringBinder implements FromArray, WithCustom
 
     public function headings(): array
     {
-        return ['No', 'Nama', 'Soal', 'Jawaban', 'Kunci', 'Benar', 'Poin', 'Poin maks', 'Diperbaiki manual'];
+        return ['No', 'Nama', 'Soal', 'Jawaban', 'Kunci', 'Benar', 'Poin', 'Poin maks', 'Diperbaiki manual', 'Ujian'];
     }
 
     public function array(): array
@@ -31,8 +31,9 @@ class ExamAnswersSheet extends SafeStringBinder implements FromArray, WithCustom
         $questions = $query->scoredQuestions($this->exam);
         $rows = [];
 
-        foreach ($query->recap($this->exam)->where('present', true) as $r) {
-            $answers = $query->answersFor($r['session']);
+        foreach ($query->attempts($this->exam) as $attempt) {
+            $r = $attempt['row'];
+            $answers = $query->answersFor($attempt['session']);
             foreach ($questions as $n => $q) {
                 $a = $answers->get($q->id);
                 $rows[] = [
@@ -45,6 +46,7 @@ class ExamAnswersSheet extends SafeStringBinder implements FromArray, WithCustom
                     $a?->points_awarded !== null ? (float) $a->points_awarded : 0,
                     (float) $q->points,
                     $a?->graded_by ? 'Ya' : '',
+                    $attempt['remedial'] ? 'Remedial' : 'Pertama',
                 ];
             }
         }

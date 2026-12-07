@@ -37,7 +37,8 @@ class ItemAnalysis
             ->filter(fn (Question $q) => $q->type->isScored())->values();
 
         /** @var Collection<int, ExamSession> $sessions */
-        $sessions = $exam->sessions()->get()
+        // Hanya ujian pertama: peserta remedial sudah pernah melihat soalnya (DECISIONS #41).
+        $sessions = $exam->sessions()->where('attempt', ExamSession::ATTEMPT_MAIN)->get()
             ->filter(fn (ExamSession $s) => $s->status->isFinished())
             // Skor tertinggi dulu; seri diurutkan id supaya hasilnya selalu sama.
             ->sort(fn (ExamSession $a, ExamSession $b) => [(float) $b->score, $a->id] <=> [(float) $a->score, $b->id])

@@ -56,6 +56,11 @@ describe('ikhtibar:check', function () {
         'dijawab Laravel Ikhtibar' => [200, ['Set-Cookie' => 'XSRF-TOKEN=abc; path=/; secure'], false],
     ]);
 
+    it('menandai BACKUP_PASSWORD yang lebih pendek dari 16 karakter sebagai gagal', function () {
+        config(['backup.password' => 'pendek123']);
+        $this->artisan('ikhtibar:check')->expectsOutputToContain('ikhtibar:backup menolak kata sandi')->assertFailed();
+    });
+
     it('menolak deploy saat ujian dibuka', function () {
         Exam::factory()->open()->create(['exam_label' => 'UTS']);
 

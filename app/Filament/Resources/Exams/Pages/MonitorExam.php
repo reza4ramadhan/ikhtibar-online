@@ -125,7 +125,7 @@ class MonitorExam extends Page
                     Notification::make()->success()->title("{$n} siswa dibuka kuncinya")->send();
                 }),
             Action::make('edit')->label('Edit soal')->color('gray')
-                ->visible(fn () => $this->exam()->status === ExamStatus::Ready && Gate::allows('update', $this->exam()))
+                ->visible(fn () => $this->exam()->questionsEditable() && $this->exam()->status === ExamStatus::Ready && Gate::allows('update', $this->exam()))
                 ->url(fn () => ExamResource::getUrl('questions', ['record' => $this->exam()])),
             ExamActions::backToDraft()->record(fn () => $this->exam()),
             ExamActions::toggleEntry()->record(fn () => $this->exam())->icon(null)
@@ -284,9 +284,10 @@ class MonitorExam extends Page
         $exam = $this->exam()->refresh();
         $now = CarbonImmutable::now();
 
+        // Satu sesi per siswa: remedial kalau ada, selain itu ujian pertama (DECISIONS #41).
         $sessions = $exam->sessions()
             ->withCount(['answers as answered_count' => fn ($q) => $q->whereNotNull('question_option_id')])
-            ->get()->keyBy('student_id');
+            ->orderBy('attempt')->get()->keyBy('student_id');
         $pending = DeviceRequest::query()->where('status', DeviceRequestStatus::Pending)
             ->whereIn('exam_session_id', $sessions->pluck('id'))->get()->keyBy('exam_session_id');
 
@@ -320,7 +321,7 @@ class MonitorExam extends Page
                     $request !== null => 'Minta pindah perangkat',
                     $status === SessionStatus::Locked && $s->locked_at !== null => 'Terkunci · '.$this->duration($s->locked_at->diffInSeconds($now)),
                     default => $status?->label() ?? 'Belum masuk',
-                },
+                }.($s?->isRemedial() ? ' · remedial' : ''),
                 'needs_action' => $status === SessionStatus::Locked || $request !== null,
                 'locked' => $status === SessionStatus::Locked,
                 'lock_reason' => $s ? $openLocks->get($s->id)?->reason->label() : null,

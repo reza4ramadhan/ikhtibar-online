@@ -14,13 +14,16 @@ use App\Models\Question;
 use App\Services\ExamResultsQuery;
 use App\Services\ItemAnalysis;
 use App\Services\ResultsService;
+use App\Services\ScoringService;
 use App\Support\Audit;
 use Filament\Actions\Action;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -42,8 +45,8 @@ class ExamResults extends Page
     #[Url]
     public string $tab = 'rekap';
 
-    // Perbaiki nilai
-    public ?int $corrStudentId = null;
+    // Perbaiki nilai (per sesi: ujian pertama atau remedial, DECISIONS #41)
+    public ?int $corrSessionId = null;
 
     public ?int $corrQuestionId = null;
 
@@ -51,9 +54,9 @@ class ExamResults extends Page
 
     public string $corrNote = '';
 
-    // Jawaban per siswa
-    #[Url(as: 'siswa')]
-    public ?int $viewStudentId = null;
+    // Jawaban per siswa (per sesi)
+    #[Url(as: 'sesi')]
+    public ?int $viewSessionId = null;
 
     // Perbaiki kunci
     #[Url(as: 'soal')]
@@ -127,21 +130,41 @@ class ExamResults extends Page
         return [
             Action::make('reopen')->label('Buka ulang ujian')->color('gray')
                 ->visible(fn () => $this->exam()->status === ExamStatus::Closed && $this->canEdit())
-                ->modalHeading('Buka ulang ujian?')
-                ->modalDescription('Siswa yang belum masuk bisa bergabung dengan sisa waktu dari waktu mulai semula. Jawaban yang sudah dikumpulkan tetap. Rilis hasil dibatalkan. Tercatat di audit log.')
-                ->schema([Textarea::make('reason')->label('Alasan (wajib)')->required()->minLength(5)->maxLength(500)])
+                ->modalHeading('Buka ulang ujian?')->modalSubmitActionLabel('Buka ulang')
+                ->modalDescription('Ujian kembali ke lobi dengan kode ujian baru. Siswa yang belum mengerjakan, dan siswa yang Anda pilih untuk remedial, masuk dengan kode itu dan mendapat durasi penuh saat Anda menekan "Mulai ujian". Jawaban yang sudah dikumpulkan tetap. Rilis hasil dibatalkan. Tercatat di audit log.')
+                ->schema([
+                    Textarea::make('reason')->label('Alasan (wajib)')->required()->minLength(5)->maxLength(500),
+                    CheckboxList::make('remedial')->label('Izinkan remedial (soal sama)')
+                        ->helperText(fn () => 'Nilai akhir = nilai remedial, paling tinggi '.self::fmt(ScoringService::REMEDIAL_MAX_SCORE).'; kalau lebih rendah dari nilai ujian pertama, yang dipakai nilai ujian pertama. Remedial hanya sekali per siswa. Yang tercentang otomatis: nilai di bawah '.self::fmt(ScoringService::REMEDIAL_MAX_SCORE).'.')
+                        ->options(fn () => $this->remedialCandidates()->mapWithKeys(fn ($r) => [
+                            $r['student']->id => $r['roll'].' – '.$r['name'].' · '.self::fmt($r['main_score']),
+                        ])->all())
+                        ->default(fn () => $this->remedialCandidates()
+                            ->filter(fn ($r) => $r['main_score'] !== null && $r['main_score'] < ScoringService::REMEDIAL_MAX_SCORE)
+                            ->map(fn ($r) => $r['student']->id)->values()->all())
+                        ->columns(1)->bulkToggleable()
+                        ->visible(fn () => $this->remedialCandidates()->isNotEmpty()),
+                ])
                 ->action(function (array $data) {
-                    $this->run(fn () => app(ResultsService::class)->reopen($this->exam(), $data['reason']), 'Ujian dibuka ulang');
+                    $this->run(fn () => app(ResultsService::class)->reopen($this->exam(), $data['reason'], array_map('intval', $data['remedial'] ?? [])), 'Ujian dibuka ulang');
                     $this->redirect(ExamResource::getUrl('monitor', ['record' => $this->exam()]));
                 }),
         ];
     }
 
+    /** Siswa yang sudah mengumpulkan ujian pertama dan belum pernah remedial (DECISIONS #41). */
+    private function remedialCandidates(): Collection
+    {
+        return app(ExamResultsQuery::class)->recap($this->exam())
+            ->filter(fn ($r) => $r['session']?->status->isFinished() && $r['remedial'] === null)
+            ->values();
+    }
+
     // ---------- Perbaiki nilai ----------
 
-    public function pickForCorrection(int $studentId, ?int $questionId = null): void
+    public function pickForCorrection(int $sessionId, ?int $questionId = null): void
     {
-        $this->corrStudentId = $studentId;
+        $this->corrSessionId = $sessionId;
         $this->corrQuestionId = $questionId;
         $this->corrPoints = null;
         $this->tab = 'rekap';
@@ -156,15 +179,15 @@ class ExamResults extends Page
     {
         abort_unless($this->canEdit(), 403);
         $this->validate([
-            'corrStudentId' => ['required', 'integer'],
+            'corrSessionId' => ['required', 'integer'],
             'corrQuestionId' => ['required', 'integer'],
             'corrPoints' => ['required', 'numeric', 'min:0', 'max:999'],
             'corrNote' => ['required', 'string', 'min:5', 'max:500'],
         ], [], [
-            'corrStudentId' => 'siswa', 'corrQuestionId' => 'soal', 'corrPoints' => 'poin baru', 'corrNote' => 'catatan',
+            'corrSessionId' => 'siswa', 'corrQuestionId' => 'soal', 'corrPoints' => 'poin baru', 'corrNote' => 'catatan',
         ]);
 
-        $session = $this->ownSession($this->corrStudentId);
+        $session = $this->ownSession($this->corrSessionId);
         $question = $this->exam()->questions()->findOrFail($this->corrQuestionId);
 
         $this->run(function () use ($session, $question) {
@@ -250,9 +273,10 @@ class ExamResults extends Page
         return ExamActions::archive()->record(fn () => $this->exam())->label('Arsipkan ujian')->icon(null);
     }
 
-    private function ownSession(?int $studentId): ExamSession
+    /** Sesi selalu dicari lewat ujian ini (cegah IDOR). */
+    private function ownSession(?int $sessionId): ExamSession
     {
-        return $this->exam()->sessions()->where('student_id', $studentId)->firstOrFail();
+        return $this->exam()->sessions()->findOrFail($sessionId);
     }
 
     private function run(callable $callback, ?string $success): void
@@ -274,24 +298,26 @@ class ExamResults extends Page
         $recap = $query->recap($exam);
         $questions = $query->scoredQuestions($exam);
 
+        $attempts = $query->attempts($exam);
         $data = [
             'exam' => $exam,
             'recap' => $recap,
+            'attempts' => $attempts,
             'questions' => $questions,
             'query' => $query,
         ];
 
         // Perbaiki nilai: konteks siswa + soal yang dipilih
-        $corrSession = $this->corrStudentId ? $recap->firstWhere('student.id', $this->corrStudentId)['session'] ?? null : null;
+        $corrSession = $this->corrSessionId ? $attempts->firstWhere('session.id', $this->corrSessionId)['session'] ?? null : null;
         $corrQuestion = $this->corrQuestionId ? $questions->firstWhere('id', $this->corrQuestionId) : null;
         $corrAnswer = $corrSession && $corrQuestion ? $query->answersFor($corrSession)->get($corrQuestion->id) : null;
         $data += compact('corrSession', 'corrQuestion', 'corrAnswer');
 
         if ($this->tab === 'jawaban') {
-            $this->viewStudentId ??= $recap->firstWhere('present', true)['student']->id ?? null;
-            $row = $recap->firstWhere('student.id', $this->viewStudentId);
-            $data['viewRow'] = $row;
-            $data['viewAnswers'] = $row && $row['session'] ? $query->answersFor($row['session']) : collect();
+            $this->viewSessionId ??= $attempts->first()['session']->id ?? null;
+            $view = $attempts->firstWhere('session.id', $this->viewSessionId);
+            $data['viewAttempt'] = $view;
+            $data['viewAnswers'] = $view ? $query->answersFor($view['session']) : collect();
         }
 
         if ($this->tab === 'kunci') {

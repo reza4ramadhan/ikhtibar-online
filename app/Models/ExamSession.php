@@ -13,8 +13,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Status, waktu, skor, dan token perangkat hanya diubah oleh service
- * (ExamLifecycle, ScoringService), tidak pernah lewat mass assignment.
+ * Status, waktu, skor, token perangkat, percobaan, dan izin remedial hanya diubah oleh service
+ * (ExamLifecycle, ScoringService, ResultsService), tidak pernah lewat mass assignment.
  */
 #[Fillable(['ip_address', 'user_agent'])]
 #[Hidden(['device_token_hash', 'layout'])]
@@ -22,7 +22,13 @@ class ExamSession extends Model
 {
     use HasFactory;
 
+    /** Ujian pertama (termasuk susulan) dan remedial (DECISIONS #41). */
+    public const ATTEMPT_MAIN = 1;
+
+    public const ATTEMPT_REMEDIAL = 2;
+
     protected $attributes = [
+        'attempt' => self::ATTEMPT_MAIN,
         'status' => 'waiting',
         'extra_minutes' => 0,
         'lock_count' => 0,
@@ -41,11 +47,18 @@ class ExamSession extends Model
             'submitted_at' => 'immutable_datetime',
             'locked_at' => 'immutable_datetime',
             'last_seen_at' => 'immutable_datetime',
+            'remedial_allowed_at' => 'immutable_datetime',
+            'attempt' => 'integer',
             'extra_minutes' => 'integer',
             'lock_count' => 'integer',
             'layout' => 'array',
             'score' => 'decimal:2',
         ];
+    }
+
+    public function isRemedial(): bool
+    {
+        return $this->attempt === self::ATTEMPT_REMEDIAL;
     }
 
     public function exam(): BelongsTo

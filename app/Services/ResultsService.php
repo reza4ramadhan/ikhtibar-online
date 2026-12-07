@@ -122,10 +122,17 @@ class ResultsService
     }
 
     /**
-     * "Buka ulang ujian": ujian kembali Dibuka untuk siswa yang belum masuk (sisa waktu dihitung
-     * dari waktu mulai semula). Sesi yang sudah dikumpulkan tetap; rilis hasil dibatalkan.
+     * "Buka ulang ujian" (DECISIONS #40): ujian kembali ke lobi (Siap) dengan kode baru, untuk siswa
+     * yang belum mengerjakan. Waktu mulai dihitung ulang saat pengawas menekan "Mulai ujian", jadi
+     * mereka mendapat durasi penuh. Sesi yang sudah dikumpulkan tetap; rilis hasil dibatalkan.
+     * `started_at` lama dibiarkan sampai mulai lagi supaya soal tetap terkunci.
+     *
+     * `$remedialStudentIds`: siswa yang sudah mengumpulkan dan boleh mengerjakan remedial di putaran
+     * ini (DECISIONS #41). Siswa yang sudah punya sesi remedial diabaikan (remedial hanya sekali).
+     *
+     * @param  list<int>  $remedialStudentIds
      */
-    public function reopen(Exam $exam, string $reason): void
+    public function reopen(Exam $exam, string $reason, array $remedialStudentIds = []): void
     {
         if ($exam->status !== ExamStatus::Closed) {
             throw new InvalidArgumentException('Hanya ujian berstatus Ditutup yang bisa dibuka ulang.');
@@ -134,12 +141,32 @@ class ResultsService
             throw new InvalidArgumentException('Alasan wajib diisi (minimal 5 karakter).');
         }
 
-        $exam->status = ExamStatus::Open;
-        $exam->entry_open = true;
-        $exam->closed_at = null;
-        $exam->results_released_at = null;
-        $exam->save();
-        Audit::log('exam.reopened', $exam, [], trim($reason));
+        DB::transaction(function () use ($exam, $reason, $remedialStudentIds) {
+            $exam->status = ExamStatus::Ready;
+            $exam->entry_open = true;
+            $exam->access_token = Exam::generateAccessToken();
+            $exam->closed_at = null;
+            $exam->results_released_at = null;
+            $exam->save();
+
+            $remedial = $exam->sessions()
+                ->where('attempt', ExamSession::ATTEMPT_MAIN)
+                ->whereIn('student_id', array_map('intval', $remedialStudentIds))
+                ->whereIn('status', [SessionStatus::Submitted, SessionStatus::Expired])
+                ->whereNull('remedial_allowed_at')
+                ->get();
+            foreach ($remedial as $session) {
+                $session->remedial_allowed_at = CarbonImmutable::now();
+                $session->save();
+            }
+
+            Audit::log('exam.reopened', $exam, [
+                'previous_started_at' => $exam->started_at?->toIso8601String(),
+                'finished_sessions' => $exam->sessions()->whereIn('status', [SessionStatus::Submitted, SessionStatus::Expired])->count(),
+                'token_regenerated' => true,
+                'remedial_student_ids' => $remedial->pluck('student_id')->values()->all(),
+            ], trim($reason));
+        });
     }
 
     private function assertResultsOpen(Exam $exam): void

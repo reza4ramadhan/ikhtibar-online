@@ -51,7 +51,7 @@ class EditExam extends EditRecord
     protected function getSaveFormAction(): Action
     {
         return parent::getSaveFormAction()->label('Lanjut ke Soal →')
-            ->visible(fn () => $this->exam()->status->questionsEditable());
+            ->visible(fn () => $this->exam()->questionsEditable());
     }
 
     /** Ujian sudah dimulai: tombol simpan disembunyikan, tetapi tetap bisa lanjut ke langkah Soal. */
@@ -59,7 +59,7 @@ class EditExam extends EditRecord
     {
         return Action::make('nextStep')->label('Lanjut ke Soal →')->color('primary')
             ->url(fn () => ExamResource::getUrl('questions', ['record' => $this->exam()]))
-            ->visible(fn () => ! $this->exam()->status->questionsEditable());
+            ->visible(fn () => ! $this->exam()->questionsEditable());
     }
 
     protected function getRedirectUrl(): ?string

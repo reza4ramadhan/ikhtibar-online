@@ -16,6 +16,9 @@ use Illuminate\Support\Facades\Process;
  */
 class BackupDatabase extends Command
 {
+    /** Juga diperiksa `ikhtibar:check`, supaya kata sandi yang terlalu pendek ketahuan sebelum backup gagal. */
+    public const MIN_PASSWORD_LENGTH = 16;
+
     protected $signature = 'ikhtibar:backup
         {--label= : Penanda di nama file, mis. sebelum-uts}
         {--connection= : Koneksi database (default: koneksi aplikasi)}';
@@ -25,8 +28,8 @@ class BackupDatabase extends Command
     public function handle(): int
     {
         $password = (string) config('backup.password');
-        if (strlen($password) < 16) {
-            $this->error('BACKUP_PASSWORD belum diisi (minimal 16 karakter).');
+        if (strlen($password) < self::MIN_PASSWORD_LENGTH) {
+            $this->error('BACKUP_PASSWORD belum diisi (minimal '.self::MIN_PASSWORD_LENGTH.' karakter).');
 
             return self::FAILURE;
         }

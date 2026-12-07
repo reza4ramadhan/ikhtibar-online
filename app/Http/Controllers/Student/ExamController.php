@@ -14,6 +14,7 @@ use App\Models\ExamSession;
 use App\Models\Question;
 use App\Services\ExamLifecycle;
 use App\Services\IntegrityService;
+use App\Services\ScoringService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -31,6 +32,7 @@ class ExamController extends Controller
     public function __construct(
         private readonly ExamLifecycle $lifecycle,
         private readonly IntegrityService $integrity,
+        private readonly ScoringService $scoring,
     ) {}
 
     public function show(ExamSession $examSession): View
@@ -314,14 +316,20 @@ class ExamController extends Controller
         }], $code);
     }
 
+    /** Nilai akhir siswa di ujian ini, termasuk remedial (DECISIONS #41), hanya setelah dirilis. */
     private function visibleScore(ExamSession $session): ?string
     {
         $exam = $session->exam;
+        if ($exam->result_visibility !== ResultVisibility::Score || $exam->results_released_at === null || $session->score === null) {
+            return null;
+        }
 
-        return $exam->result_visibility === ResultVisibility::Score
-            && $exam->results_released_at !== null
-            && $session->score !== null
-                ? number_format((float) $session->score, 2, ',', '.')
-                : null;
+        $own = $exam->sessions()->where('student_id', $session->student_id)->whereNotNull('score')->pluck('score', 'attempt');
+        $final = $this->scoring->finalScore(
+            isset($own[ExamSession::ATTEMPT_MAIN]) ? (float) $own[ExamSession::ATTEMPT_MAIN] : null,
+            isset($own[ExamSession::ATTEMPT_REMEDIAL]) ? (float) $own[ExamSession::ATTEMPT_REMEDIAL] : null,
+        );
+
+        return $final === null ? null : number_format($final, 2, ',', '.');
     }
 }
