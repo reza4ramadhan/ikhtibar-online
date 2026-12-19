@@ -185,5 +185,5 @@ it('G-02 "Sudah kumpul" menghitung siswa sekali walau ikut remedial', function (
     // Pembilang: Abdullah dan Ahmad, Ahmad sekali walau remedial. Penyebut: Ahmad (aktif) + Abdullah
     // (nonaktif tapi ikut ujian); Bilal nonaktif dan tidak hadir, jadi tidak dihitung.
     Livewire::test(ListExams::class)
-        ->assertTableColumnFormattedStateSet('finished_count', '2 / 2', $this->exam->fresh());
+        ->assertTableColumnFormattedStateSet('sessions_count', '2 / 2', $this->exam->fresh());
 });

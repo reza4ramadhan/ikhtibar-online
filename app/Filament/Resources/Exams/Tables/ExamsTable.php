@@ -32,9 +32,9 @@ class ExamsTable
             ->columns([
                 TextColumn::make('title')->label('Judul')->sortable()->weight('bold')->wrap()
                     ->extraCellAttributes(['data-card-title' => true])
-                    ->description(fn (Exam $r) => $r->status === ExamStatus::Ready
-                        ? 'lobi terbuka · '.$r->sessions()->where('status', SessionStatus::Waiting)->count().' siswa menunggu'
-                        : $r->subject?->name),
+                    ->description(fn (Exam $record) => $record->status === ExamStatus::Ready
+                        ? 'lobi terbuka · '.$record->sessions()->where('status', SessionStatus::Waiting)->count().' siswa menunggu'
+                        : $record->subject?->name),
                 TextColumn::make('cohort.name')->label('Kelas')->wrap()->extraCellAttributes(['data-label' => 'Kelas']),
                 TextColumn::make('access_token')->label('Kode')->fontFamily('mono')->weight('bold')->copyable()
                     ->extraAttributes(['class' => 'ik-code'])->extraCellAttributes(['data-label' => 'Kode']),
@@ -46,13 +46,13 @@ class ExamsTable
                         ExamStatus::Open => 'primary',
                         default => 'gray',
                     }),
-                TextColumn::make('finished_count')->label('Sudah kumpul')->extraCellAttributes(['data-label' => 'Sudah kumpul'])
+                TextColumn::make('sessions_count')->label('Sudah kumpul')->extraCellAttributes(['data-label' => 'Sudah kumpul'])
                     // Satu hitungan per siswa: hanya ujian pertama (termasuk susulan). Sesi remedial
                     // (DECISIONS #41) tidak ikut, supaya angkanya tidak melebihi jumlah siswa.
-                    ->counts(['sessions as finished_count' => fn ($s) => $s->where('attempt', ExamSession::ATTEMPT_MAIN)
+                    ->counts(['sessions' => fn (Builder $query) => $query->where('attempt', ExamSession::ATTEMPT_MAIN)
                         ->whereIn('status', [SessionStatus::Submitted, SessionStatus::Expired])])
-                    ->formatStateUsing(fn (Exam $r, $state) => in_array($r->status, [ExamStatus::Draft, ExamStatus::Ready], true)
-                        ? '—' : $state.' / '.self::participantCount($r)),
+                    ->formatStateUsing(fn (Exam $record, $state) => in_array($record->status, [ExamStatus::Draft, ExamStatus::Ready], true)
+                        ? '—' : $state.' / '.self::participantCount($record)),
                 TextColumn::make('updated_at')->label('Diubah')->since(config('app.display_timezone'))->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])

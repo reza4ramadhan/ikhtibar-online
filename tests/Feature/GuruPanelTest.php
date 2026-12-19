@@ -3,11 +3,13 @@
 use App\Enums\ExamStatus;
 use App\Enums\SessionStatus;
 use App\Filament\Pages\Auth\Login;
+use App\Filament\Resources\Cohorts\Pages\ListCohorts;
 use App\Filament\Resources\Exams\ExamResource;
 use App\Filament\Resources\Exams\Pages\ListExams;
 use App\Filament\Resources\Exams\Pages\MonitorExam;
 use App\Filament\Resources\Exams\Tables\ExamsTable;
 use App\Filament\Resources\Users\UserResource;
+use App\Models\Cohort;
 use App\Models\Exam;
 use App\Models\Question;
 use App\Models\Student;
@@ -163,4 +165,14 @@ it('klik baris di tabel Ujian mengikuti status: draf → editor, siap/dibuka →
 
     Livewire::test(ListExams::class)
         ->assertSeeHtml('href="'.ExamResource::getUrl('results', ['record' => $closed]).'"');
+});
+
+it('daftar kelas menghitung siswa aktif saja', function () {
+    $cohort = Cohort::factory()->create();
+    Student::factory()->count(2)->create(['cohort_id' => $cohort->id]);
+    Student::factory()->create(['cohort_id' => $cohort->id])->forceFill(['is_active' => false])->save();
+
+    $this->actingAs($this->guru);
+    Livewire::test(ListCohorts::class)
+        ->assertTableColumnStateSet('students_count', 2, $cohort);
 });

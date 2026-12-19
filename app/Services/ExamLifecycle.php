@@ -328,7 +328,7 @@ class ExamLifecycle
     public function duplicate(Exam $exam, User $author): Exam
     {
         // Salin dari baris DB yang bersih: model dari tabel G-01 membawa atribut agregat
-        // (mis. finished_count dari withCount) yang ikut tersalin oleh replicate() dan
+        // (mis. sessions_count dari withCount) yang ikut tersalin oleh replicate() dan
         // membuat INSERT gagal karena kolomnya tidak ada.
         $exam = $exam->newQuery()->findOrFail($exam->getKey());
 
