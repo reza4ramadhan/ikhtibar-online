@@ -1,4 +1,4 @@
-# CI Ikhtibar Online: test (SQLite + MySQL), gaya kode, build aset, dan audit dependency
+# CI Ikhtibar Online: test (SQLite + MySQL), gaya kode, analisis statis, build aset, dan audit dependency
 # (SECURITY §11: gagalkan build untuk kerentanan high/critical).
 name: CI
 
@@ -100,6 +100,26 @@ jobs:
           coverage: none
       - run: composer install --no-interaction --no-progress --prefer-dist
       - run: vendor/bin/pint --test
+
+  analyse:
+    name: Analisis statis (Larastan)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: intl, zip, gd
+          coverage: none
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      # Larastan menjalankan aplikasi untuk membaca model dan config.
+      - name: Siapkan .env
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+      - run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
 
   audit:
     name: Audit dependency

@@ -36,6 +36,7 @@ class QuestionOption extends Model
         static::deleting(fn (QuestionOption $o) => $o->question->assertEditable());
     }
 
+    /** @return BelongsTo<Question, $this> */
     public function question(): BelongsTo
     {
         return $this->belongsTo(Question::class);

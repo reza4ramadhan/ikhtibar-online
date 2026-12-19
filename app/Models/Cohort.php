@@ -14,16 +14,19 @@ class Cohort extends Model
 {
     use HasFactory;
 
+    /** @return HasMany<Student, $this> */
     public function students(): HasMany
     {
         return $this->hasMany(Student::class)->orderBy('roll_number');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    /** @return HasMany<Exam, $this> */
     public function exams(): HasMany
     {
         return $this->hasMany(Exam::class);

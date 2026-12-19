@@ -12,6 +12,7 @@ use App\Models\ImportBatch;
 use App\Services\ExamQuestionWriter;
 use App\Services\QuestionImport\QuestionImporter;
 use App\Support\QuestionHtml;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Notifications\Notification;
@@ -354,7 +355,7 @@ class EditExamQuestions extends Page
     {
         $batch = $this->exam()->importBatches()->whereKey($batchId)->where('status', ImportStatus::Failed)->first();
         if ($batch !== null) {
-            $batch->dismissed_at = now();
+            $batch->dismissed_at = CarbonImmutable::now();
             $batch->save();
         }
     }

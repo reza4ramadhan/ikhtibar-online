@@ -17,6 +17,7 @@ class Period extends Model
         return ['is_active' => 'boolean'];
     }
 
+    /** @return HasMany<Exam, $this> */
     public function exams(): HasMany
     {
         return $this->hasMany(Exam::class);

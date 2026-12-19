@@ -55,7 +55,7 @@ class QuestionHtml
 
         $clean = (new HtmlSanitizer($config))->sanitize($html);
 
-        return static::normalize($clean);
+        return self::normalize($clean);
     }
 
     public static function isHtml(string $text): bool
@@ -116,7 +116,7 @@ class QuestionHtml
         $taking = true;
         foreach (iterator_to_array($body->childNodes) as $node) {
             if ($taking && $node instanceof DOMElement && $node->tagName === 'p'
-                && strtolower($node->getAttribute('dir')) === 'rtl' && static::isPlainParagraph($node)) {
+                && strtolower($node->getAttribute('dir')) === 'rtl' && self::isPlainParagraph($node)) {
                 $lines[] = $node->textContent;
 
                 continue;

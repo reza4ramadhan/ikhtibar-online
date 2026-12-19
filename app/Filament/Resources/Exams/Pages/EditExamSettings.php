@@ -117,7 +117,7 @@ class EditExamSettings extends Page
                 'text' => $p,
                 'number' => preg_match('/^Soal (\d+) —/', $p, $m) ? (int) $m[1] : null,
             ]),
-            'cohortChosen' => $exam->cohort_id !== null,
+            'cohortChosen' => $exam->cohort()->exists(),
             'scored' => $scored,
             'complete' => max(0, $scored - $brokenQuestions),
             'editable' => $exam->questionsEditable(),

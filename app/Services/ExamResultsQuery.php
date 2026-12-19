@@ -10,9 +10,32 @@ use App\Models\Exam;
 use App\Models\ExamSession;
 use App\Models\Question;
 use App\Models\Student;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
-/** Data hasil satu ujian untuk halaman G-10 dan ekspor Excel (sumber yang sama). */
+/**
+ * Data hasil satu ujian untuk halaman G-10 dan ekspor Excel (sumber yang sama).
+ *
+ * @phpstan-type RecapRow array{
+ *     student: Student,
+ *     session: ExamSession|null,
+ *     remedial: ExamSession|null,
+ *     roll: int,
+ *     name: string,
+ *     student_number: string|null,
+ *     present: bool,
+ *     main_score: float|null,
+ *     remedial_score: float|null,
+ *     score: float|null,
+ *     remedial_allowed: bool,
+ *     corrected: bool,
+ *     started_at: CarbonImmutable|null,
+ *     submitted_at: CarbonImmutable|null,
+ *     lock_count: int,
+ *     status: string,
+ * }
+ * @phpstan-type AttemptRow array{row: RecapRow, session: ExamSession, remedial: bool, score: float|null}
+ */
 class ExamResultsQuery
 {
     public function __construct(private readonly ScoringService $scoring) {}
@@ -22,7 +45,7 @@ class ExamResultsQuery
      * `session` = ujian pertama (termasuk susulan), `remedial` = sesi remedial, `score` = nilai
      * akhir (DECISIONS #41); `main_score` dan `remedial_score` = nilai masing-masing sesi.
      *
-     * @return Collection<int, array<string, mixed>>
+     * @return Collection<int, RecapRow>
      */
     public function recap(Exam $exam): Collection
     {
@@ -59,7 +82,7 @@ class ExamResultsQuery
                     'corrected' => $own->sum('corrected_count') > 0,
                     'started_at' => $s?->started_at,
                     'submitted_at' => $s?->submitted_at,
-                    'lock_count' => $own->sum('lock_count'),
+                    'lock_count' => $own->sum(fn (ExamSession $x) => $x->lock_count),
                     'status' => $this->statusLabel($s),
                 ];
             });
@@ -69,14 +92,23 @@ class ExamResultsQuery
      * Semua sesi yang hadir, satu entri per sesi (ujian pertama lalu remedial), untuk tab
      * "Jawaban per siswa", ekspor jawaban, dan lembar jawaban cetak.
      *
-     * @return Collection<int, array<string, mixed>>
+     * @return Collection<int, AttemptRow>
      */
     public function attempts(Exam $exam): Collection
     {
-        return $this->recap($exam)->where('present', true)->flatMap(fn (array $r) => array_values(array_filter([
-            ['row' => $r, 'session' => $r['session'], 'remedial' => false, 'score' => $r['main_score']],
-            $r['remedial'] ? ['row' => $r, 'session' => $r['remedial'], 'remedial' => true, 'score' => $r['remedial_score']] : null,
-        ])))->values();
+        /** @var list<AttemptRow> $attempts */
+        $attempts = [];
+        foreach ($this->recap($exam) as $r) {
+            if ($r['session'] === null) {
+                continue; // tidak hadir
+            }
+            $attempts[] = ['row' => $r, 'session' => $r['session'], 'remedial' => false, 'score' => $r['main_score']];
+            if ($r['remedial'] !== null) {
+                $attempts[] = ['row' => $r, 'session' => $r['remedial'], 'remedial' => true, 'score' => $r['remedial_score']];
+            }
+        }
+
+        return collect($attempts);
     }
 
     public function statusLabel(?ExamSession $s): string

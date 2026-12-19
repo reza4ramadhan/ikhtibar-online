@@ -75,11 +75,13 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         return $this->role === UserRole::Pengawas;
     }
 
+    /** @return HasMany<Exam, $this> */
     public function createdExams(): HasMany
     {
         return $this->hasMany(Exam::class, 'created_by');
     }
 
+    /** @return BelongsToMany<Exam, $this> */
     public function supervisedExams(): BelongsToMany
     {
         return $this->belongsToMany(Exam::class, 'exam_supervisors')->withTimestamps();

@@ -15,6 +15,7 @@ use App\Models\Question;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\QuestionHtml;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -169,7 +170,7 @@ class QuestionImporter
         if ($batch->file_path !== null) {
             Storage::disk('local')->delete($batch->file_path);
         }
-        $batch->file_deleted_at = now();
+        $batch->file_deleted_at = CarbonImmutable::now();
         $batch->save();
     }
 

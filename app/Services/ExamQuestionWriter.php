@@ -11,6 +11,7 @@ use App\Models\QuestionOption;
 use App\Models\User;
 use App\Services\QuestionImport\QuestionImporter;
 use App\Support\Audit;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
 
@@ -82,7 +83,7 @@ class ExamQuestionWriter
                 if ($approving) {
                     $question->status = QuestionStatus::Approved;
                     $question->approved_by = $author->id;
-                    $question->approved_at = now();
+                    $question->approved_at = CarbonImmutable::now();
                 }
                 $question->fill([
                     'type' => $type,

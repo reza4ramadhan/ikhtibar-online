@@ -88,7 +88,7 @@ class ProductionCheck extends Command
             'ikhtibar:backup menolak kata sandi kosong atau pendek; isi .env lalu php artisan config:cache',
         );
         foreach (['Laravel\\Telescope\\TelescopeServiceProvider', 'Barryvdh\\Debugbar\\ServiceProvider'] as $debugTool) {
-            $this->expect(! class_exists($debugTool), 'Tanpa '.explode('\\', $debugTool)[1], 'terpasang: hapus dari composer.json');
+            $this->expect(! $this->laravel->providerIsLoaded($debugTool), 'Tanpa '.explode('\\', $debugTool)[1], 'aktif: hapus dari composer.json');
         }
     }
 

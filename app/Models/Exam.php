@@ -85,41 +85,49 @@ class Exam extends Model
         return $token;
     }
 
+    /** @return BelongsTo<Subject, $this> */
     public function subject(): BelongsTo
     {
         return $this->belongsTo(Subject::class);
     }
 
+    /** @return BelongsTo<Period, $this> */
     public function period(): BelongsTo
     {
         return $this->belongsTo(Period::class);
     }
 
+    /** @return BelongsTo<Cohort, $this> */
     public function cohort(): BelongsTo
     {
         return $this->belongsTo(Cohort::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    /** @return BelongsToMany<User, $this> */
     public function supervisors(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'exam_supervisors')->withTimestamps();
     }
 
+    /** @return HasMany<Question, $this> */
     public function questions(): HasMany
     {
         return $this->hasMany(Question::class)->orderBy('sort_order')->orderBy('id');
     }
 
+    /** @return HasMany<ImportBatch, $this> */
     public function importBatches(): HasMany
     {
         return $this->hasMany(ImportBatch::class);
     }
 
+    /** @return HasMany<ExamSession, $this> */
     public function sessions(): HasMany
     {
         return $this->hasMany(ExamSession::class);
