@@ -6,6 +6,7 @@ use App\Exceptions\ExamEntryException;
 use App\Exports\CohortPeriodRecapExport;
 use App\Exports\ExamResultsExport;
 use App\Filament\Resources\Exams\Pages\ExamResults;
+use App\Filament\Resources\Exams\Pages\ListExams;
 use App\Models\Exam;
 use App\Models\ExamSession;
 use App\Models\Period;
@@ -174,4 +175,15 @@ it('S-02/S-06: perangkat siswa remedial dibawa ke daftar nama, lalu mendapat ses
     $response->assertRedirect(route('student.exam', $remedial))
         ->assertCookie(ExamDeviceCookie::name($this->exam->id));
     expect($remedial->status)->toBe(SessionStatus::Waiting);
+});
+
+it('G-02 "Sudah kumpul" menghitung siswa sekali walau ikut remedial', function () {
+    runRemedial($this, [[$this->q1, 0], [$this->q2, 0]]);
+    $this->bilal->forceFill(['is_active' => false])->save();
+    $this->abdullah->forceFill(['is_active' => false])->save();
+
+    // Pembilang: Abdullah dan Ahmad, Ahmad sekali walau remedial. Penyebut: Ahmad (aktif) + Abdullah
+    // (nonaktif tapi ikut ujian); Bilal nonaktif dan tidak hadir, jadi tidak dihitung.
+    Livewire::test(ListExams::class)
+        ->assertTableColumnFormattedStateSet('finished_count', '2 / 2', $this->exam->fresh());
 });
