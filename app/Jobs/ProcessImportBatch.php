@@ -6,6 +6,8 @@ use App\Models\ImportBatch;
 use App\Services\QuestionImport\QuestionImporter;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Queue\Attributes\Timeout;
+use Illuminate\Queue\Attributes\Tries;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -13,13 +15,14 @@ use Throwable;
  * Panggilan AI bisa lebih dari 120 detik, jadi lewat queue (GUIDE §3), yang diproses
  * oleh scheduler tiap menit. Gangguan sementara (429/5xx) dicoba lagi.
  */
+#[Tries(self::MAX_TRIES)]
+#[Timeout(600)]
 class ProcessImportBatch implements ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 3;
-
-    public int $timeout = 600;
+    /** Dipakai #[Tries] dan handle(): percobaan terakhir tidak dijadwalkan ulang. */
+    public const MAX_TRIES = 3;
 
     public function __construct(public readonly int $batchId) {}
 
@@ -30,7 +33,7 @@ class ProcessImportBatch implements ShouldQueue
             return;
         }
 
-        if ($importer->process($batch, canRetry: $this->attempts() < $this->tries)) {
+        if ($importer->process($batch, canRetry: $this->attempts() < self::MAX_TRIES)) {
             $this->release(60);
         }
     }

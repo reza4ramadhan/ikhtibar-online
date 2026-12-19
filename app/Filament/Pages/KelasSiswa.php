@@ -98,7 +98,8 @@ class KelasSiswa extends Page implements HasActions, HasSchemas
             'upload.max' => 'File maksimal 2 MB.',
         ]);
         $cohort = $this->cohort();
-        abort_if($cohort === null || Gate::denies('update', $cohort), 403);
+        abort_if($cohort === null, 403);
+        $this->authorize('update', $cohort);
 
         $path = $this->upload->getRealPath();
         if ($this->upload->getClientOriginalExtension() === 'csv' && ! str_ends_with($path, '.csv')) {
@@ -125,7 +126,8 @@ class KelasSiswa extends Page implements HasActions, HasSchemas
     public function saveRoster(): void
     {
         $cohort = $this->cohort();
-        abort_if($cohort === null || $this->preview === null || Gate::denies('update', $cohort), 403);
+        abort_if($cohort === null || $this->preview === null, 403);
+        $this->authorize('update', $cohort);
 
         // Validasi ulang dari data pratinjau (jangan percaya state klien).
         $raw = collect($this->preview['rows'])->sortBy('row')->map(fn ($r) => [
@@ -167,7 +169,8 @@ class KelasSiswa extends Page implements HasActions, HasSchemas
             ->modalSubmitActionLabel('Unduh Excel')
             ->action(function (array $data) {
                 $cohort = $this->cohort();
-                abort_if($cohort === null || Gate::denies('view', $cohort), 403);
+                abort_if($cohort === null, 403);
+                $this->authorize('view', $cohort);
                 $period = Period::findOrFail($data['period_id']);
                 Audit::log('cohort.recap_exported', $cohort, ['period_id' => $period->id]);
 
@@ -203,7 +206,8 @@ class KelasSiswa extends Page implements HasActions, HasSchemas
             ])
             ->action(function (array $data) {
                 $cohort = $this->cohort();
-                abort_if($cohort === null || Gate::denies('update', $cohort), 403);
+                abort_if($cohort === null, 403);
+                $this->authorize('update', $cohort);
                 $cohort->update($data);
             });
     }
@@ -227,7 +231,8 @@ class KelasSiswa extends Page implements HasActions, HasSchemas
             ])
             ->action(function (array $data, array $arguments) {
                 $cohort = $this->cohort();
-                abort_if($cohort === null || Gate::denies('update', $cohort), 403);
+                abort_if($cohort === null, 403);
+                $this->authorize('update', $cohort);
                 $student = isset($arguments['studentId']) ? $this->ownStudent($arguments['studentId']) : new Student;
                 $student->fill($data);
                 $student->cohort()->associate($cohort);

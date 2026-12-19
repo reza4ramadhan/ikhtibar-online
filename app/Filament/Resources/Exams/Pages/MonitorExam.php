@@ -120,7 +120,7 @@ class MonitorExam extends Page
                 ->requiresConfirmation()
                 ->modalDescription('Semua siswa yang terkunci bisa melanjutkan. Pastikan Anda sudah memeriksa mereka di ruangan.')
                 ->action(function () {
-                    abort_unless(Gate::allows('supervise', $this->exam()), 403);
+                    $this->authorize('supervise', $this->exam());
                     $n = app(IntegrityService::class)->unlockAll($this->exam(), auth()->user());
                     Notification::make()->success()->title("{$n} siswa dibuka kuncinya")->send();
                 }),
@@ -170,7 +170,7 @@ class MonitorExam extends Page
      */
     private function onDeviceRequest(array $arguments, callable $callback, string $success): void
     {
-        abort_unless(Gate::allows('supervise', $this->exam()), 403);
+        $this->authorize('supervise', $this->exam());
         $request = DeviceRequest::query()->whereKey($arguments['request'] ?? null)
             ->whereIn('exam_session_id', $this->exam()->sessions()->select('id'))->first();
         abort_if($request === null, 404);
@@ -235,7 +235,7 @@ class MonitorExam extends Page
      */
     private function onSession(array $arguments, callable $callback, string $success): void
     {
-        abort_unless(Gate::allows('supervise', $this->exam()), 403);
+        $this->authorize('supervise', $this->exam());
         $session = $this->exam()->sessions()->find($arguments['session'] ?? null);
         abort_if($session === null, 404);
         $session->setRelation('exam', $this->exam());

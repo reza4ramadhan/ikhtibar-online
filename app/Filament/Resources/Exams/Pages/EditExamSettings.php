@@ -61,7 +61,7 @@ class EditExamSettings extends Page
 
     public function saveDraft(): void
     {
-        abort_if(Gate::denies('update', $this->exam()), 403);
+        $this->authorize('update', $this->exam());
         $this->validate([
             'result_visibility' => ['required', Rule::enum(ResultVisibility::class)],
             'supervisorIds' => ['array'],

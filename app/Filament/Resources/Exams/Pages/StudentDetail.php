@@ -121,7 +121,7 @@ class StudentDetail extends Page
 
     private function run(callable $callback, string $success): void
     {
-        abort_unless(Gate::allows('supervise', $this->exam()), 403);
+        $this->authorize('supervise', $this->exam());
         $session = $this->examSession();
         $session->setRelation('exam', $this->exam());
 

@@ -175,7 +175,7 @@ Sebelum dipakai ujian sungguhan:
 ## 14. Konvensi
 
 - Nama kode (kelas, tabel, kolom) dalam bahasa Inggris. Teks UI dalam Bahasa Indonesia.
-- Otorisasi lewat Policy dan Gate; jangan cek peran langsung di controller.
+- Otorisasi lewat Policy dan Gate; jangan cek peran langsung di controller. Di controller pakai `Gate::authorize()`, di halaman Livewire/Filament `$this->authorize()` (keduanya 403 kalau ditolak); `Gate::allows()` hanya untuk keputusan tampilan (mis. `->visible()`).
 - Semua waktu disimpan di DB dalam UTC dan ditampilkan dalam WITA.
 - Jangan menambah dependency besar tanpa alasan yang ditulis di PR atau commit.
 - Jangan menjalankan migrasi destruktif (`migrate:fresh`) di produksi.

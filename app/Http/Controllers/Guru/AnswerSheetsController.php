@@ -17,7 +17,7 @@ class AnswerSheetsController extends Controller
 {
     public function __invoke(Exam $exam, ExamResultsQuery $query): View
     {
-        abort_unless(Gate::allows('view', $exam), 403);
+        Gate::authorize('view', $exam);
         Audit::log('exam.results_exported', $exam, ['format' => 'print']);
 
         return view('guru.answer-sheets', [
