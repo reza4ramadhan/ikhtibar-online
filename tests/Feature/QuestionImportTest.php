@@ -21,6 +21,7 @@ use App\Services\QuestionImport\QuestionImporter;
 use Filament\Facades\Filament;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -421,4 +422,14 @@ it('tidak pernah mengirim catatan atau keyakinan AI ke siswa', function () {
     ProcessImportBatch::dispatchSync($batch->id);
 
     expect(Question::first()->toArray())->not->toHaveKeys(['ai_notes', 'ai_confidence', 'explanation']);
+});
+
+it('job impor membawa batas percobaan dan waktu ke antrean database (atribut #[Tries]/#[Timeout])', function () {
+    Queue::connection('database')->push(new ProcessImportBatch(1));
+
+    $payload = json_decode((string) DB::table('jobs')->value('payload'), true);
+
+    expect($payload['maxTries'])->toBe(ProcessImportBatch::MAX_TRIES)
+        ->and($payload['maxTries'])->toBe(3)
+        ->and($payload['timeout'])->toBe(600);
 });

@@ -18,7 +18,7 @@ class ExamPreviewController extends Controller
 {
     public function __invoke(Exam $exam): View
     {
-        abort_unless(Gate::allows('view', $exam), 403);
+        Gate::authorize('view', $exam);
 
         $items = $exam->questions()->with('options:id,question_id,body,sort_order')->get()
             ->map(fn (Question $q) => (new StudentQuestionResource($q))->resolve())

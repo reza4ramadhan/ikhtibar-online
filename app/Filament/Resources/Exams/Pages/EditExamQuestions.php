@@ -297,7 +297,8 @@ class EditExamQuestions extends Page
             ])
             ->action(function (array $data, Action $action) {
                 $exam = $this->exam();
-                abort_if($this->readOnly() || Gate::denies('update', $exam), 403);
+                abort_if($this->readOnly(), 403);
+                $this->authorize('update', $exam);
                 $path = (string) $data['pdf'];
 
                 $limiterKey = 'import-pdf:'.auth()->id();
@@ -398,7 +399,8 @@ class EditExamQuestions extends Page
 
     private function persist(): bool
     {
-        abort_if($this->readOnly() || Gate::denies('update', $this->exam()), 403);
+        abort_if($this->readOnly(), 403);
+        $this->authorize('update', $this->exam());
 
         $validator = Validator::make(['questions' => array_values($this->questions)], [
             'questions' => ['array', 'max:300'],
