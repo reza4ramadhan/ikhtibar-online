@@ -15,6 +15,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 /** G-03 Kelas & Siswa. */
 class CohortResource extends Resource
@@ -46,8 +47,8 @@ class CohortResource extends Resource
             ->columns([
                 TextColumn::make('name')->label('Kelas')->searchable()->sortable(),
                 TextColumn::make('academic_year')->label('Tahun ajaran'),
-                TextColumn::make('active_students_count')->label('Siswa aktif')
-                    ->counts(['students as active_students_count' => fn ($q) => $q->where('is_active', true)]),
+                TextColumn::make('students_count')->label('Siswa aktif')
+                    ->counts(['students' => fn (Builder $query) => $query->where('is_active', true)]),
             ])
             ->defaultSort('name')
             ->recordActions([EditAction::make()->label('Kelola')]);
