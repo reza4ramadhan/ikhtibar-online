@@ -13,6 +13,8 @@ use Maatwebsite\Excel\Facades\Excel;
  * Perbarui daftar siswa satu kelas dari Excel/CSV (G-03).
  * Satu baris tidak valid = seluruh file ditolak (SECURITY §8).
  * Siswa yang tidak ada di file dinonaktifkan, bukan dihapus (riwayat ujian tetap utuh).
+ *
+ * @phpstan-type RosterRow array{row: int, roll_number: int|null, name: string, student_number: string|null, errors: list<string>}
  */
 class StudentRosterImporter
 {
@@ -27,7 +29,12 @@ class StudentRosterImporter
         return $this->validate($cohort, $sheet->rows ?? collect());
     }
 
-    /** @param  Collection<int, mixed>  $raw */
+    /**
+     * @template TRow of Collection<array-key, mixed>|array<array-key, mixed>
+     *
+     * @param  Collection<int, TRow>  $raw
+     * @return array{rows: array<int, RosterRow>, valid: bool}
+     */
     public function validate(Cohort $cohort, Collection $raw): array
     {
         $rows = $raw->values()->map(function ($r, int $i) {

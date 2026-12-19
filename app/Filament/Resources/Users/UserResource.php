@@ -133,6 +133,8 @@ class UserResource extends Resource
      * Simpan termasuk kolom yang tidak fillable. Saat akun dibuat atau perannya diganti,
      * kewajiban MFA mengikuti bawaan peran (Pengawas Umum tanpa MFA, DECISIONS #32);
      * setelah itu admin bisa mengubahnya lewat Nonaktifkan/Wajibkan MFA.
+     *
+     * @param  array<string, mixed>  $data
      */
     public static function save(User $user, array $data): User
     {

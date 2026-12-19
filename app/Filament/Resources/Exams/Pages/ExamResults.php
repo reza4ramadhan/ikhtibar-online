@@ -33,6 +33,8 @@ use Maatwebsite\Excel\Facades\Excel;
 /**
  * G-10 Hasil: Rekap · Jawaban per siswa · Perbaiki kunci · Analisis butir (Fase 4), plus "Perbaiki nilai" dan "Ekspor & rilis".
  * Melihat = policy `view`; mengubah nilai/kunci, rilis, arsip, buka ulang = policy `update`.
+ *
+ * @phpstan-import-type RecapRow from ExamResultsQuery
  */
 class ExamResults extends Page
 {
@@ -152,12 +154,22 @@ class ExamResults extends Page
         ];
     }
 
-    /** Siswa yang sudah mengumpulkan ujian pertama dan belum pernah remedial (DECISIONS #41). */
+    /**
+     * Siswa yang sudah mengumpulkan ujian pertama dan belum pernah remedial (DECISIONS #41).
+     *
+     * @return Collection<int, RecapRow>
+     */
     private function remedialCandidates(): Collection
     {
         return app(ExamResultsQuery::class)->recap($this->exam())
-            ->filter(fn ($r) => $r['session']?->status->isFinished() && $r['remedial'] === null)
+            ->filter(fn (array $r) => self::isRemedialCandidate($r))
             ->values();
+    }
+
+    /** @param  RecapRow  $row */
+    private static function isRemedialCandidate(array $row): bool
+    {
+        return $row['session'] !== null && $row['session']->status->isFinished() && $row['remedial'] === null;
     }
 
     // ---------- Perbaiki nilai ----------

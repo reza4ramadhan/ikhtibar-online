@@ -29,10 +29,13 @@ use Illuminate\Support\Facades\DB;
  * Draf impor AI (GUIDE §10) hanya berubah menjadi `approved` lewat state ini, dan tercatat
  * di audit log. Soal yang belum pernah dimuat editor (mis. hasil impor yang selesai saat guru
  * sedang mengedit) tidak dihapus, tetapi dipindah ke akhir daftar.
+ *
+ * @phpstan-type OptionState array{id: int|null, body: string, is_correct: bool}
+ * @phpstan-type QuestionState array{id: int, type: string, body: string, points: float, options: list<OptionState>, tf_answer: 'true'|'false'|null, status: string, ai_confidence: float|null, ai_notes: string|null}
  */
 class ExamQuestionWriter
 {
-    /** @return array<int, array<string, mixed>> state untuk form */
+    /** @return list<QuestionState> state untuk form */
     public function toState(Exam $exam): array
     {
         return $exam->questions()->with('options')->get()->map(fn (Question $q) => [
@@ -125,6 +128,9 @@ class ExamQuestionWriter
         app(QuestionImporter::class)->settle($exam);
     }
 
+    /**
+     * @param  array<string, mixed>  $item  satu soal dari state editor
+     */
     private function syncOptions(Question $question, QuestionType $type, array $item): void
     {
         $wanted = match ($type) {

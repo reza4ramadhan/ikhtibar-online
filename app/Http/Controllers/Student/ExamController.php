@@ -180,7 +180,7 @@ class ExamController extends Controller
             }
         }
 
-        DB::transaction(function () use ($data, $examSession, $lockAnswered) {
+        DB::transaction(function () use ($request, $data, $examSession, $lockAnswered) {
             foreach ($data['answers'] as $item) {
                 $clientAt = $this->clientTime($item['client_saved_at'] ?? null);
 
@@ -208,7 +208,7 @@ class ExamController extends Controller
             // Siswa menyimpan jawaban soal lain = sudah pindah soal: tutup semua jawaban lain.
             // Dalam satu batch (antrean offline), soal yang terakhir diubah tetap terbuka.
             if ($lockAnswered && $data['answers'] !== []) {
-                $latest = collect($data['answers'])->sortBy(fn ($a, $i) => [$a['client_saved_at'] ?? 0, $i])->last();
+                $latest = $request->collect('answers')->sortBy(fn ($a, $i) => [$a['client_saved_at'] ?? 0, $i])->last();
                 $examSession->answers()
                     ->whereNull('closed_at')
                     ->whereNotNull('question_option_id')

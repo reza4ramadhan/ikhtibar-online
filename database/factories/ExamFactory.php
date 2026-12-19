@@ -4,11 +4,13 @@ namespace Database\Factories;
 
 use App\Enums\ExamStatus;
 use App\Models\Cohort;
+use App\Models\Exam;
 use App\Models\Subject;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
+/** @extends Factory<Exam> */
 class ExamFactory extends Factory
 {
     public function definition(): array

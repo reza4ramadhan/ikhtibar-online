@@ -58,7 +58,11 @@ class EntryController extends Controller
         return response()->json(['status' => $deviceRequest->status->value]);
     }
 
-    /** Permintaan milik perangkat ini, dikenali dari cookie (sesi + token mentah). */
+    /**
+     * Permintaan milik perangkat ini, dikenali dari cookie (sesi + token mentah).
+     *
+     * @return array{0: ExamSession|null, 1: DeviceRequest|null}
+     */
     private function pendingFor(Request $request, Exam $exam): array
     {
         $parsed = ExamDeviceCookie::read($request, $exam->id);

@@ -10,6 +10,9 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Audit
 {
+    /**
+     * @param  array<string, mixed>  $properties
+     */
     public static function log(string $event, Model $subject, array $properties = [], ?string $reason = null): void
     {
         $request = app()->runningInConsole() ? null : request();

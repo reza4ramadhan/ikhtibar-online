@@ -7,7 +7,6 @@ use App\Enums\SessionStatus;
 use App\Enums\SubmitType;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -22,8 +21,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Hidden(['device_token_hash', 'layout'])]
 class ExamSession extends Model
 {
-    use HasFactory;
-
     /** Ujian pertama (termasuk susulan) dan remedial (DECISIONS #41). */
     public const ATTEMPT_MAIN = 1;
 

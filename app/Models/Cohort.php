@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Database\Factories\CohortFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['name', 'academic_year'])]
 class Cohort extends Model
 {
+    /** @use HasFactory<CohortFactory> */
     use HasFactory;
 
     /** @return HasMany<Student, $this> */

@@ -23,6 +23,8 @@ use Illuminate\Support\Facades\Storage;
  * Alur impor soal dari PDF (GUIDE §10): unggah → import_batches (queued) → job memanggil
  * model → JSON divalidasi ketat → soal `draft` / `ai_import` → pengajar meninjau dan
  * menyetujui satu per satu di editor G-05. Tidak pernah mempublikasikan soal otomatis.
+ *
+ * @phpstan-import-type ImportedQuestion from ImportSchema
  */
 class QuestionImporter
 {
@@ -174,6 +176,9 @@ class QuestionImporter
         $batch->save();
     }
 
+    /**
+     * @param  ImportedQuestion  $item
+     */
     private function createDraft(ImportBatch $batch, Exam $exam, array $item, int $order): void
     {
         $type = QuestionType::from($item['type']);
