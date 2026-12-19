@@ -32,6 +32,9 @@ use Livewire\Attributes\Url;
  * State disimpan di Livewire sampai "Simpan draf", lalu ditulis lewat ExamQuestionWriter.
  * "Teks Arab" dan "Teks soal" diedit terpisah, tetapi disimpan sebagai satu `body`
  * (QuestionHtml::splitArabic/joinArabic).
+ *
+ * @phpstan-type EditorOption array{id: int|null, body: string, is_correct: bool}
+ * @phpstan-type EditorQuestion array{id: int|null, type: string, arabic: string, body: string, points: float|int|string, options: array<string, EditorOption>, tf_answer: string|null, status: string, ai_confidence: float|null, ai_notes: string|null}
  */
 class EditExamQuestions extends Page
 {
@@ -44,7 +47,7 @@ class EditExamQuestions extends Page
 
     protected string $view = 'filament.exams.questions';
 
-    /** @var array<string, array<string, mixed>> kunci = id lokal yang stabil */
+    /** @var array<string, EditorQuestion> kunci = id lokal yang stabil */
     public array $questions = [];
 
     #[Url(as: 'soal')]
@@ -249,7 +252,7 @@ class EditExamQuestions extends Page
     public function approve(string $key): void
     {
         abort_if($this->readOnly() || ! isset($this->questions[$key]), 403);
-        if (($this->questions[$key]['status'] ?? 'approved') !== 'draft') {
+        if ($this->questions[$key]['status'] !== 'draft') {
             return;
         }
 
@@ -360,7 +363,11 @@ class EditExamQuestions extends Page
         }
     }
 
-    /** Batch yang ditampilkan di atas daftar soal: sedang diproses, gagal, atau belum selesai ditinjau. */
+    /**
+     * Batch yang ditampilkan di atas daftar soal: sedang diproses, gagal, atau belum selesai ditinjau.
+     *
+     * @return Collection<int, ImportBatch>
+     */
     public function visibleImports(): Collection
     {
         return $this->exam()->importBatches()
@@ -423,7 +430,7 @@ class EditExamQuestions extends Page
         try {
             $items = array_map(fn (array $q) => [
                 ...$q,
-                'body' => QuestionHtml::joinArabic($q['arabic'] ?? '', $q['body'] ?? ''),
+                'body' => QuestionHtml::joinArabic($q['arabic'], $q['body']),
             ], array_values($this->questions));
             app(ExamQuestionWriter::class)->sync($this->exam(), $items, auth()->user(), $this->knownIds);
         } catch (QuestionLockedException $e) {
@@ -453,10 +460,15 @@ class EditExamQuestions extends Page
         return $message;
     }
 
-    /** Masalah kelengkapan satu soal, dari state yang sedang diedit (untuk chip di daftar). */
+    /**
+     * Masalah kelengkapan satu soal, dari state yang sedang diedit (untuk chip di daftar).
+     *
+     * @param  EditorQuestion  $q
+     * @return list<string>
+     */
     public function problemsFor(array $q): array
     {
-        $hasText = QuestionHtml::hasContent($q['body']) || trim((string) ($q['arabic'] ?? '')) !== '';
+        $hasText = QuestionHtml::hasContent($q['body']) || trim($q['arabic']) !== '';
         if ($q['type'] === 'info') {
             return $hasText ? [] : ['teks'];
         }
@@ -473,7 +485,7 @@ class EditExamQuestions extends Page
                 $problems[] = 'kunci';
             }
         }
-        if ((float) ($q['points'] ?? 0) <= 0) {
+        if ((float) $q['points'] <= 0) {
             $problems[] = 'poin';
         }
 
@@ -496,11 +508,15 @@ class EditExamQuestions extends Page
         return null;
     }
 
-    /** Cuplikan di daftar soal: teks soal, atau teks Arab kalau teks soal kosong. */
+    /**
+     * Cuplikan di daftar soal: teks soal, atau teks Arab kalau teks soal kosong.
+     *
+     * @param  EditorQuestion  $q
+     */
     public static function snippetFor(array $q, int $limit = 32): string
     {
         return QuestionHtml::snippet($q['body'], $limit)
-            ?: QuestionHtml::snippet(QuestionHtml::joinArabic($q['arabic'] ?? '', ''), $limit);
+            ?: QuestionHtml::snippet(QuestionHtml::joinArabic($q['arabic'], ''), $limit);
     }
 
     public static function typeLabel(string $type): string

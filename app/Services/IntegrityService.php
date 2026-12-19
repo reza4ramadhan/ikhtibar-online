@@ -24,7 +24,11 @@ class IntegrityService
 {
     public function __construct(private readonly ExamLifecycle $lifecycle) {}
 
-    /** Kunci sesi. Idempoten: sesi yang sudah terkunci/selesai tidak berubah. */
+    /**
+     * Kunci sesi. Idempoten: sesi yang sudah terkunci/selesai tidak berubah.
+     *
+     * @param  array<string, mixed>  $clientMeta
+     */
     public function lock(ExamSession $session, LockReason $reason, array $clientMeta = []): ?LockEvent
     {
         return DB::transaction(function () use ($session, $reason, $clientMeta) {
@@ -207,7 +211,12 @@ class IntegrityService
         return $request->lock_event_id !== null && $open === [$request->lock_event_id];
     }
 
-    /** Metadata ringan dari browser (GUIDE §6); dibatasi supaya tidak bisa dipakai menimbun data. */
+    /**
+     * Metadata ringan dari browser (GUIDE §6); dibatasi supaya tidak bisa dipakai menimbun data.
+     *
+     * @param  array<string, mixed>  $meta
+     * @return array<string, string>
+     */
     private function cleanMeta(array $meta): array
     {
         return array_filter([

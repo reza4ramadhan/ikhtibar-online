@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use Database\Factories\StudentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -13,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['roll_number', 'name', 'student_number', 'is_active'])]
 class Student extends Model
 {
+    /** @use HasFactory<StudentFactory> */
     use HasFactory;
 
     protected $attributes = ['is_active' => true];
@@ -37,7 +40,9 @@ class Student extends Model
         return $this->hasMany(ExamSession::class);
     }
 
-    public function scopeActive(Builder $query): void
+    /** @param Builder<Student> $query */
+    #[Scope]
+    protected function active(Builder $query): void
     {
         $query->where('is_active', true);
     }

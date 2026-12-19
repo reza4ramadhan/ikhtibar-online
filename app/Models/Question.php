@@ -7,6 +7,7 @@ use App\Enums\QuestionStatus;
 use App\Enums\QuestionType;
 use App\Exceptions\QuestionLockedException;
 use App\Support\QuestionHtml;
+use Database\Factories\QuestionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -19,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Hidden(['explanation', 'ai_notes', 'ai_confidence'])]
 class Question extends Model
 {
+    /** @use HasFactory<QuestionFactory> */
     use HasFactory;
 
     private static bool $editGuardDisabled = false;

@@ -7,6 +7,7 @@ use App\Models\Answer;
 use App\Models\Exam;
 use App\Models\ExamSession;
 use App\Models\Question;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
 /**
@@ -18,6 +19,10 @@ use Illuminate\Support\Collection;
  *   ≥ 0,40 sangat baik · 0,30–0,39 baik · 0,20–0,29 cukup · < 0,20 jelek · negatif = periksa kunci.
  * - Sebaran jawaban per opsi; pengecoh (opsi salah) berfungsi kalau dipilih ≥ 5% peserta.
  * - Reliabilitas KR-20 dari skor benar/salah per soal (tanpa bobot).
+ *
+ * @phpstan-type ItemOption array{label: string, body: string, is_key: bool, count: int, share: float|null, functioning: bool|null}
+ * @phpstan-type Advice array{level: 'bad'|'warn'|'ok', text: string, check_key: bool}
+ * @phpstan-type ItemRow array{number: int, question: Question, p: float|null, difficulty: string|null, d: float|null, discrimination: string|null, options: array<int, ItemOption>, blank: int, weak_distractors: array<int, string>, advice: Advice|null}
  */
 class ItemAnalysis
 {
@@ -29,7 +34,7 @@ class ItemAnalysis
     public const MIN_RELIABLE_PARTICIPANTS = 20;
 
     /**
-     * @return array{participants: int, reliability: ?float, group_size: int, items: list<array<string, mixed>>}
+     * @return array{participants: int, reliability: ?float, group_size: int, items: array<int, ItemRow>}
      */
     public function analyze(Exam $exam): array
     {
@@ -148,7 +153,13 @@ class ItemAnalysis
         };
     }
 
-    /** KR-20; null kalau peserta < 2, soal < 2, atau skor total tidak bervariasi. */
+    /**
+     * KR-20; null kalau peserta < 2, soal < 2, atau skor total tidak bervariasi.
+     *
+     * @param  Collection<int, Question>  $questions
+     * @param  Collection<int|string, EloquentCollection<int|string, Answer>>  $answers  per soal, lalu per sesi
+     * @param  Collection<int, ExamSession>  $sessions
+     */
     private function kr20(Collection $questions, Collection $answers, Collection $sessions): ?float
     {
         $k = $questions->count();

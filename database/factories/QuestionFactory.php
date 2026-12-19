@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 /**
  * mcq() dan trueFalse() membuat opsi; opsi pertama yang benar kecuali
  * $correctIndex diberikan.
+ *
+ * @extends Factory<Question>
  */
 class QuestionFactory extends Factory
 {

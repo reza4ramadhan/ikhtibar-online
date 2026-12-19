@@ -163,7 +163,11 @@ class MonitorExam extends Page
             ->action(fn (array $arguments) => $this->onDeviceRequest($arguments, fn ($r) => app(IntegrityService::class)->rejectDevice($r, auth()->user()), 'Permintaan ditolak'));
     }
 
-    /** Permintaan harus milik sesi di ujian ini (cegah IDOR lewat argumen aksi). */
+    /**
+     * Permintaan harus milik sesi di ujian ini (cegah IDOR lewat argumen aksi).
+     *
+     * @param  array<string, mixed>  $arguments
+     */
     private function onDeviceRequest(array $arguments, callable $callback, string $success): void
     {
         abort_unless(Gate::allows('supervise', $this->exam()), 403);
@@ -224,7 +228,11 @@ class MonitorExam extends Page
             ->action(fn (array $arguments, array $data) => $this->onSession($arguments, fn (ExamSession $s) => app(ExamLifecycle::class)->resetSession($s, $data['reason']), 'Sesi direset'));
     }
 
-    /** Sesi dari argumen aksi harus milik ujian ini (cegah IDOR lewat request Livewire). */
+    /**
+     * Sesi dari argumen aksi harus milik ujian ini (cegah IDOR lewat request Livewire).
+     *
+     * @param  array<string, mixed>  $arguments
+     */
     private function onSession(array $arguments, callable $callback, string $success): void
     {
         abort_unless(Gate::allows('supervise', $this->exam()), 403);
@@ -247,7 +255,11 @@ class MonitorExam extends Page
         return intdiv($seconds, 60).':'.str_pad((string) ($seconds % 60), 2, '0', STR_PAD_LEFT);
     }
 
-    /** Data panel detail (G-09 ringkas). Sesi dicari lewat ujian ini saja (cegah IDOR lewat properti Livewire). */
+    /**
+     * Data panel detail (G-09 ringkas). Sesi dicari lewat ujian ini saja (cegah IDOR lewat properti Livewire).
+     *
+     * @return array<string, mixed>|null
+     */
     private function detailData(Exam $exam, CarbonImmutable $now): ?array
     {
         if ($this->selectedSession === null) {

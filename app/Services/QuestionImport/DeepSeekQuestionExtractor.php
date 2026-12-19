@@ -20,6 +20,9 @@ use Throwable;
  */
 class DeepSeekQuestionExtractor implements QuestionExtractor
 {
+    /**
+     * @param  array<string, mixed>  $config  config('services.deepseek')
+     */
     public function __construct(private readonly array $config) {}
 
     public function provider(): string

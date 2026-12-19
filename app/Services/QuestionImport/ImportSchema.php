@@ -14,6 +14,8 @@ namespace App\Services\QuestionImport;
  *   "confidence": number 0–1,
  *   "notes": string (opsional, catatan untuk pengajar)
  * }]}
+ *
+ * @phpstan-type ImportedQuestion array{type: string, arabic: string, body: string, options: list<array{body: string, is_correct: bool}>, confidence: float, notes: string}
  */
 class ImportSchema
 {
@@ -27,7 +29,7 @@ class ImportSchema
     private array $errors = [];
 
     /**
-     * @return list<array{type: string, arabic: string, body: string, options: list<array{body: string, is_correct: bool}>, confidence: float, notes: string}>
+     * @return list<ImportedQuestion>
      *
      * @throws ExtractionFailed
      */
@@ -67,6 +69,9 @@ class ImportSchema
         return $items;
     }
 
+    /**
+     * @return ImportedQuestion|array{} array kosong kalau bukan objek (kesalahan sudah dicatat)
+     */
     private function question(mixed $q, string $at): array
     {
         if (! is_array($q) || array_is_list($q)) {
@@ -136,6 +141,10 @@ class ImportSchema
         ];
     }
 
+    /**
+     * @param  array<array-key, mixed>  $data
+     * @param  list<string>  $allowed
+     */
     private function rejectUnknown(array $data, array $allowed, string $at): void
     {
         foreach (array_diff(array_keys($data), $allowed) as $key) {
@@ -143,6 +152,9 @@ class ImportSchema
         }
     }
 
+    /**
+     * @param  array<array-key, mixed>  $data
+     */
     private function string(array $data, string $key, string $at, int $max, bool $required): string
     {
         if (! array_key_exists($key, $data) || $data[$key] === null) {

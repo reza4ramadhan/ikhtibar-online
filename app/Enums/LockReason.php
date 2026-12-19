@@ -24,7 +24,11 @@ enum LockReason: string
         };
     }
 
-    /** Alasan yang boleh dikirim browser (second_device & manual hanya dari server). */
+    /**
+     * Alasan yang boleh dikirim browser (second_device & manual hanya dari server).
+     *
+     * @return list<string>
+     */
     public static function clientReasons(): array
     {
         return [self::TabHidden->value, self::WindowBlur->value, self::FullscreenExit->value, self::PageHide->value];

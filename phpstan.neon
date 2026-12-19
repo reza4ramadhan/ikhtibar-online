@@ -7,7 +7,7 @@ includes:
 parameters:
     paths:
         - app/
-    level: 5
+    level: 6
     # Baca tipe dari method casts() (enum, immutable_datetime). Tanpa ini Larastan memakai
     # tipe kolom migrasi, sehingga mis. Exam::$status dianggap string, bukan ExamStatus.
     parseModelCastsMethod: true

@@ -52,7 +52,11 @@ class ExamForm
         return $record !== null && ! $record->questionsEditable();
     }
 
-    /** Pengampu hanya boleh diganti admin, dan hanya ke akun guru aktif (termasuk Pengawas Umum). */
+    /**
+     * Pengampu hanya boleh diganti admin, dan hanya ke akun guru aktif (termasuk Pengawas Umum).
+     *
+     * @param  array<string, mixed>  $data
+     */
     public static function applyOwner(Exam $exam, array $data): void
     {
         $id = $data['created_by'] ?? null;

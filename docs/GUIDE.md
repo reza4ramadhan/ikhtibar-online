@@ -181,7 +181,7 @@ Sebelum dipakai ujian sungguhan:
 - Jangan menjalankan migrasi destruktif (`migrate:fresh`) di produksi.
 - Eloquent ketat di luar produksi (`AppServiceProvider`): lazy loading (N+1) dan mengisi atribut yang tidak fillable langsung menjadi exception di lokal dan test. Muat relasi dengan `with()`/`load()`.
 - Keacakan memakai `Random\Randomizer` (CSPRNG), bukan `shuffle()`/`rand()`; dicek oleh `tests/Unit/ArchTest.php`.
-- Analisis statis: `vendor/bin/phpstan analyse --memory-limit=1G` (Larastan level 5, juga di CI). Method relasi wajib diberi tipe generik, mis. `/** @return BelongsTo<Exam, $this> */`. Temuan diperbaiki di kodenya, tanpa `@phpstan-ignore` atau baseline.
+- Analisis statis: `vendor/bin/phpstan analyse --memory-limit=1G` (Larastan level 6, juga di CI). Method relasi wajib diberi tipe generik, mis. `/** @return BelongsTo<Exam, $this> */`. Temuan diperbaiki di kodenya, tanpa `@phpstan-ignore` atau baseline. Array dan Collection diberi tipe isinya; bentuk data yang dipakai di beberapa tempat ditulis sebagai `@phpstan-type` (mis. `RecapRow` di `ExamResultsQuery`, `EditorQuestion` di `EditExamQuestions`).
 
 ## 15. Keputusan yang masih terbuka
 
