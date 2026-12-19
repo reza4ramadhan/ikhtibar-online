@@ -6,6 +6,7 @@ use App\Enums\DeviceRequestStatus;
 use App\Enums\SessionStatus;
 use App\Enums\SubmitType;
 use App\Models\ExamSession;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Spatie\Activitylog\Models\Activity;
@@ -27,7 +28,7 @@ class SessionTimeline
             $add($lock->locked_at, 'Terkunci — '.$lock->reason->label(),
                 $lock->student_note ? 'Alasan: “'.$lock->student_note.'”' : null, true);
             if ($lock->unlocked_at) {
-                $add($lock->unlocked_at, 'Dibuka oleh '.($lock->unlocker?->name ?? 'pengawas')
+                $add($lock->unlocked_at, 'Dibuka oleh '.($lock->unlocker->name ?? 'pengawas')
                     .($lock->extra_minutes_granted ? ' · +'.$lock->extra_minutes_granted.' menit' : ''));
             }
         }
@@ -36,7 +37,7 @@ class SessionTimeline
             $add(CarbonImmutable::parse($request->created_at), 'Minta pindah perangkat ('.static::device($request->user_agent).')', null, true);
             if ($request->decided_by && $request->status !== DeviceRequestStatus::Pending) {
                 $add($request->decided_at, ($request->status === DeviceRequestStatus::Approved ? 'Pindah perangkat diizinkan' : 'Pindah perangkat ditolak')
-                    .' oleh '.($request->decider?->name ?? 'pengawas'));
+                    .' oleh '.($request->decider->name ?? 'pengawas'));
             }
         }
 
@@ -45,7 +46,7 @@ class SessionTimeline
             ->whereIn('event', ['session.extra_minutes', 'session.force_submitted'])->with('causer')->get();
         foreach ($audits as $audit) {
             $at = CarbonImmutable::parse($audit->created_at);
-            $who = $audit->causer?->name ?? 'pengawas';
+            $who = $audit->causer instanceof User ? $audit->causer->name : 'pengawas';
             if ($audit->event === 'session.extra_minutes') {
                 $duringLock = $locks->contains(fn ($l) => $at->betweenIncluded($l->locked_at, $l->unlocked_at ?? CarbonImmutable::now()));
                 if (! $duringLock) {

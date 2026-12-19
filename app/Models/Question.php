@@ -95,16 +95,19 @@ class Question extends Model
         }
     }
 
+    /** @return BelongsTo<Exam, $this> */
     public function exam(): BelongsTo
     {
         return $this->belongsTo(Exam::class);
     }
 
+    /** @return BelongsTo<ImportBatch, $this> */
     public function importBatch(): BelongsTo
     {
         return $this->belongsTo(ImportBatch::class);
     }
 
+    /** @return HasMany<QuestionOption, $this> */
     public function options(): HasMany
     {
         return $this->hasMany(QuestionOption::class)->orderBy('sort_order')->orderBy('id');

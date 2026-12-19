@@ -21,11 +21,13 @@ class LockEvent extends Model
         ];
     }
 
+    /** @return BelongsTo<ExamSession, $this> */
     public function session(): BelongsTo
     {
         return $this->belongsTo(ExamSession::class, 'exam_session_id');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function unlocker(): BelongsTo
     {
         return $this->belongsTo(User::class, 'unlocked_by');

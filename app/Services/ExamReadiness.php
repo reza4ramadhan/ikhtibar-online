@@ -18,7 +18,7 @@ class ExamReadiness
     {
         $problems = [];
 
-        if ($exam->cohort_id === null || ! $exam->cohort()->exists()) {
+        if (! $exam->cohort()->exists()) {
             $problems[] = 'Kelas peserta belum dipilih';
         } elseif (! $exam->cohort->students()->where('is_active', true)->exists()) {
             $problems[] = 'Kelas peserta belum punya siswa aktif';

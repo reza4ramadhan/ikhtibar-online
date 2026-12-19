@@ -25,11 +25,13 @@ class Student extends Model
         ];
     }
 
+    /** @return BelongsTo<Cohort, $this> */
     public function cohort(): BelongsTo
     {
         return $this->belongsTo(Cohort::class);
     }
 
+    /** @return HasMany<ExamSession, $this> */
     public function examSessions(): HasMany
     {
         return $this->hasMany(ExamSession::class);

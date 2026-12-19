@@ -1,0 +1,13 @@
+# Larastan (PHPStan untuk Laravel). Jalankan: vendor/bin/phpstan analyse --memory-limit=1G
+# Tanpa baseline dan tanpa @phpstan-ignore: temuan diperbaiki di kodenya.
+includes:
+    - vendor/larastan/larastan/extension.neon
+    - vendor/nesbot/carbon/extension.neon
+
+parameters:
+    paths:
+        - app/
+    level: 5
+    # Baca tipe dari method casts() (enum, immutable_datetime). Tanpa ini Larastan memakai
+    # tipe kolom migrasi, sehingga mis. Exam::$status dianggap string, bukan ExamStatus.
+    parseModelCastsMethod: true

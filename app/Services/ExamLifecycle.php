@@ -366,7 +366,7 @@ class ExamLifecycle
      * Urutan soal/opsi per siswa (GUIDE §7). Blok info tetap di posisinya;
      * opsi benar/salah tidak diacak.
      *
-     * @return array{questions: list<int>, options: array<string, list<int>>}
+     * @return array{questions: list<int>, options: array<int, list<int>>} options: id soal => id opsi
      */
     public function buildLayout(Exam $exam): array
     {
@@ -397,7 +397,7 @@ class ExamLifecycle
             if ($q->type === QuestionType::Info) {
                 continue;
             }
-            $ids = $q->options->pluck('id')->map(fn ($id) => (int) $id)->all();
+            $ids = $q->options->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
             if ($exam->shuffle_options && $q->type === QuestionType::Mcq) {
                 $ids = $random->shuffleArray($ids);
             }
@@ -405,7 +405,7 @@ class ExamLifecycle
         }
 
         return [
-            'questions' => array_map(fn (Question $q) => (int) $q->id, $order),
+            'questions' => array_values(array_map(fn (Question $q) => (int) $q->id, $order)),
             'options' => $options,
         ];
     }

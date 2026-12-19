@@ -12,6 +12,7 @@ class Subject extends Model
 {
     use HasFactory;
 
+    /** @return HasMany<Exam, $this> */
     public function exams(): HasMany
     {
         return $this->hasMany(Exam::class);

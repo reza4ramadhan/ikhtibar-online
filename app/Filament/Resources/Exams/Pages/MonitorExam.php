@@ -327,9 +327,9 @@ class MonitorExam extends Page
                 'lock_reason' => $s ? $openLocks->get($s->id)?->reason->label() : null,
                 'lock_note' => $s ? $openLocks->get($s->id)?->student_note : null,
                 'answered' => $s?->answered_count,
-                'lock_count' => $s?->lock_count ?? 0,
+                'lock_count' => $s->lock_count ?? 0,
                 'joined_at' => $s?->joined_at?->setTimezone(config('app.display_timezone'))->format('H.i'),
-                'extra_minutes' => $s?->extra_minutes ?? 0,
+                'extra_minutes' => $s->extra_minutes ?? 0,
                 'remaining' => $s?->deadline_at && ! $status?->isFinished()
                     ? max(0, $now->diffInSeconds($s->deadline_at, false)) : null,
                 'running' => in_array($status, [SessionStatus::Active, SessionStatus::Locked], true),

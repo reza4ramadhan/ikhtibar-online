@@ -15,6 +15,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * Status, waktu, skor, token perangkat, percobaan, dan izin remedial hanya diubah oleh service
  * (ExamLifecycle, ScoringService, ResultsService), tidak pernah lewat mass assignment.
+ *
+ * @property-read int|null $answered_count jumlah soal yang dijawab; hanya terisi lewat withCount di G-08
  */
 #[Fillable(['ip_address', 'user_agent'])]
 #[Hidden(['device_token_hash', 'layout'])]
@@ -61,21 +63,25 @@ class ExamSession extends Model
         return $this->attempt === self::ATTEMPT_REMEDIAL;
     }
 
+    /** @return BelongsTo<Exam, $this> */
     public function exam(): BelongsTo
     {
         return $this->belongsTo(Exam::class);
     }
 
+    /** @return BelongsTo<Student, $this> */
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class);
     }
 
+    /** @return HasMany<Answer, $this> */
     public function answers(): HasMany
     {
         return $this->hasMany(Answer::class);
     }
 
+    /** @return HasMany<LockEvent, $this> */
     public function lockEvents(): HasMany
     {
         return $this->hasMany(LockEvent::class)->orderBy('locked_at');
@@ -87,6 +93,7 @@ class ExamSession extends Model
         return $this->lockEvents()->whereNull('unlocked_at')->latest('locked_at')->first();
     }
 
+    /** @return HasMany<DeviceRequest, $this> */
     public function deviceRequests(): HasMany
     {
         return $this->hasMany(DeviceRequest::class);

@@ -28,16 +28,19 @@ class Answer extends Model
         ];
     }
 
+    /** @return BelongsTo<ExamSession, $this> */
     public function session(): BelongsTo
     {
         return $this->belongsTo(ExamSession::class, 'exam_session_id');
     }
 
+    /** @return BelongsTo<Question, $this> */
     public function question(): BelongsTo
     {
         return $this->belongsTo(Question::class);
     }
 
+    /** @return BelongsTo<QuestionOption, $this> */
     public function option(): BelongsTo
     {
         return $this->belongsTo(QuestionOption::class, 'question_option_id');
