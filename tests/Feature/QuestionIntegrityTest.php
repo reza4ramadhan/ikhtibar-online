@@ -8,6 +8,8 @@ use App\Models\Question;
 use App\Models\User;
 use App\Services\ExamLifecycle;
 use App\Support\QuestionHtml;
+use Illuminate\Database\Eloquent\MassAssignmentException;
+use Illuminate\Database\Eloquent\Model;
 
 it('masih bisa mengedit soal saat draf dan di lobi', function (ExamStatus $status) {
     $exam = Exam::factory()->status($status)->create();
@@ -55,6 +57,13 @@ it('tidak pernah menyerialisasi kunci jawaban atau pembahasan', function () {
 
 it('tidak membiarkan kolom sensitif diisi lewat mass assignment', function () {
     $q = Question::factory()->mcq()->create();
+
+    // Lokal/test: Eloquent ketat menolak kolom yang tidak fillable.
+    expect(fn () => $q->options()->make(['body' => 'X', 'is_correct' => true]))->toThrow(MassAssignmentException::class)
+        ->and(fn () => (new User)->fill(['role' => 'admin']))->toThrow(MassAssignmentException::class);
+
+    // Produksi: kolomnya dibuang diam-diam.
+    Model::preventSilentlyDiscardingAttributes(false);
     $o = $q->options()->create(['body' => 'X', 'is_correct' => true]);
     $user = User::factory()->create();
     $user->fill(['role' => 'admin', 'is_active' => false]);

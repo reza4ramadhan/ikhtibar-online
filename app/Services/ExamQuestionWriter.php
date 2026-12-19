@@ -114,8 +114,8 @@ class ExamQuestionWriter
                 $q->save();
             }
 
-            $existing->except($keep)->except($unseen->modelKeys())->each(function (Question $q) {
-                $q->setRelation('exam', $q->exam);
+            $existing->except($keep)->except($unseen->modelKeys())->each(function (Question $q) use ($exam) {
+                $q->setRelation('exam', $exam);
                 $q->options->each->delete();
                 $q->delete();
             });

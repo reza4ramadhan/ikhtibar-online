@@ -6,6 +6,8 @@ use App\Filament\Resources\Users\UserResource;
 use App\Models\Exam;
 use App\Models\User;
 use Filament\Facades\Filament;
+use Illuminate\Database\Eloquent\MassAssignmentException;
+use Illuminate\Database\Eloquent\Model;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 
@@ -35,9 +37,14 @@ it('admin tetap wajib MFA walau kolomnya dimatikan', function () {
 });
 
 it('mfa_required tidak bisa diisi lewat mass assignment', function () {
-    $guru = new User(['name' => 'X', 'email' => 'x@y.test', 'password' => 'kata-sandi-1234', 'mfa_required' => false]);
+    $data = ['name' => 'X', 'email' => 'x@y.test', 'password' => 'kata-sandi-1234', 'mfa_required' => false];
 
-    expect($guru->mfa_required)->toBeTrue();
+    // Lokal/test: Eloquent ketat menolak kolom yang tidak fillable.
+    expect(fn () => new User($data))->toThrow(MassAssignmentException::class);
+
+    // Produksi: kolomnya dibuang diam-diam.
+    Model::preventSilentlyDiscardingAttributes(false);
+    expect((new User($data))->mfa_required)->toBeTrue();
 });
 
 it('admin menonaktifkan MFA pengajar dengan alasan: autentikator dihapus dan tercatat', function () {
