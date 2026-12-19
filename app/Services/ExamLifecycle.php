@@ -17,6 +17,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use Random\Randomizer;
 
 /** Perpindahan status ujian dan sesi. Server adalah sumber kebenaran (GUIDE §5). */
 class ExamLifecycle
@@ -372,6 +373,10 @@ class ExamLifecycle
         $questions = $exam->questions()->with('options')->get()->values();
 
         $order = $questions->all();
+        // CSPRNG (Random\Engine\Secure), bukan shuffle(): urutan soal dan opsi siswa lain tidak
+        // boleh bisa ditebak dari state Mersenne Twister global.
+        $random = new Randomizer;
+
         if ($exam->shuffle_questions) {
             $slots = [];
             $movable = [];
@@ -381,7 +386,7 @@ class ExamLifecycle
                     $movable[] = $q;
                 }
             }
-            shuffle($movable);
+            $movable = $random->shuffleArray($movable);
             foreach ($slots as $n => $i) {
                 $order[$i] = $movable[$n];
             }
@@ -394,7 +399,7 @@ class ExamLifecycle
             }
             $ids = $q->options->pluck('id')->map(fn ($id) => (int) $id)->all();
             if ($exam->shuffle_options && $q->type === QuestionType::Mcq) {
-                shuffle($ids);
+                $ids = $random->shuffleArray($ids);
             }
             $options[(string) $q->id] = $ids;
         }

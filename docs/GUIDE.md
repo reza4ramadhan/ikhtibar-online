@@ -179,6 +179,8 @@ Sebelum dipakai ujian sungguhan:
 - Semua waktu disimpan di DB dalam UTC dan ditampilkan dalam WITA.
 - Jangan menambah dependency besar tanpa alasan yang ditulis di PR atau commit.
 - Jangan menjalankan migrasi destruktif (`migrate:fresh`) di produksi.
+- Eloquent ketat di luar produksi (`AppServiceProvider`): lazy loading (N+1) dan mengisi atribut yang tidak fillable langsung menjadi exception di lokal dan test. Muat relasi dengan `with()`/`load()`.
+- Keacakan memakai `Random\Randomizer` (CSPRNG), bukan `shuffle()`/`rand()`; dicek oleh `tests/Unit/ArchTest.php`.
 
 ## 15. Keputusan yang masih terbuka
 

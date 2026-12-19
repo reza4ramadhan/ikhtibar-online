@@ -34,6 +34,12 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
 
+        // Eloquent ketat di luar produksi (dokumentasi Laravel "Configuring Eloquent Strictness"):
+        // lazy loading (N+1) dan atribut yang tidak fillable langsung menjadi exception saat
+        // pengembangan dan test, bukan diam-diam lambat atau terbuang. Produksi tidak berubah.
+        Model::preventLazyLoading(! $this->app->isProduction());
+        Model::preventSilentlyDiscardingAttributes(! $this->app->isProduction());
+
         $this->configureRateLimiting();
 
         Event::listen(Login::class, function (Login $event) {
