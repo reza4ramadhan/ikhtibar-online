@@ -7,6 +7,8 @@ use App\Enums\SessionStatus;
 use App\Filament\Resources\Exams\ExamActions;
 use App\Filament\Resources\Exams\ExamResource;
 use App\Models\Exam;
+use App\Models\ExamSession;
+use App\Models\Student;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -45,9 +47,12 @@ class ExamsTable
                         default => 'gray',
                     }),
                 TextColumn::make('finished_count')->label('Sudah kumpul')->extraCellAttributes(['data-label' => 'Sudah kumpul'])
-                    ->counts(['sessions as finished_count' => fn ($s) => $s->whereIn('status', [SessionStatus::Submitted, SessionStatus::Expired])])
+                    // Satu hitungan per siswa: hanya ujian pertama (termasuk susulan). Sesi remedial
+                    // (DECISIONS #41) tidak ikut, supaya angkanya tidak melebihi jumlah siswa.
+                    ->counts(['sessions as finished_count' => fn ($s) => $s->where('attempt', ExamSession::ATTEMPT_MAIN)
+                        ->whereIn('status', [SessionStatus::Submitted, SessionStatus::Expired])])
                     ->formatStateUsing(fn (Exam $r, $state) => in_array($r->status, [ExamStatus::Draft, ExamStatus::Ready], true)
-                        ? '—' : $state.' / '.$r->cohort?->students()->where('is_active', true)->count()),
+                        ? '—' : $state.' / '.self::participantCount($r)),
                 TextColumn::make('updated_at')->label('Diubah')->since(config('app.display_timezone'))->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
@@ -96,6 +101,19 @@ class ExamsTable
                 ])->color('gray')->tooltip('Menu lain')
                     ->hidden(fn (Exam $record) => $record->status === ExamStatus::Ready),
             ]);
+    }
+
+    /**
+     * Penyebut "Sudah kumpul", sama dengan rekap G-10 (ExamResultsQuery::recap): siswa aktif di
+     * kelas peserta, plus siswa nonaktif yang ikut ujian ini.
+     */
+    private static function participantCount(Exam $exam): int
+    {
+        return Student::query()
+            ->where('cohort_id', $exam->cohort_id)
+            ->where(fn (Builder $query) => $query->where('is_active', true)
+                ->orWhereIn('id', $exam->sessions()->select('student_id')))
+            ->count();
     }
 
     public static function recordUrl(Exam $record): ?string
