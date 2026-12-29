@@ -183,8 +183,11 @@
             <div class="ik-notice ik-inset">Belum ada siswa yang mengumpulkan. Analisis butir muncul setelah ada jawaban yang dikumpulkan.</div>
         @else
             <section class="grid gap-6 xl:grid-cols-2 items-start">
-                    <div class="ik-card ik-stack">
-                        <h2>Ringkasan</h2>
+                    <div class="ik-card">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <h2>Ringkasan</h2>
+                            {{ $this->printAnalysisAction }}
+                        </div>
                         <div class="grid grid-cols-2 gap-3 text-sm">
                             <span class="ik-muted">Peserta</span><strong class="tabular-nums">{{ $analysis['participants'] }}</strong>
                             <span class="ik-muted">Reliabilitas (KR-20)</span>

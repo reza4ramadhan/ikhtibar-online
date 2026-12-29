@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use App\Filament\Pages\Auth\Login;
 use App\Http\Controllers\Guru\AnswerSheetsController;
 use App\Http\Controllers\Guru\ExamPreviewController;
+use App\Http\Controllers\Guru\ItemAnalysisPrintController;
 use App\Http\Middleware\EnsureMfaWhenRequired;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Http\Middleware\Authenticate;
@@ -101,6 +102,7 @@ class GuruPanelProvider extends PanelProvider
                 Route::middleware($panel->getMultiFactorAuthenticationRequiredMiddleware())->group(function () {
                     Route::get('exams/{exam}/pratinjau', ExamPreviewController::class)->name('exams.preview');
                     Route::get('exams/{exam}/lembar-jawaban', AnswerSheetsController::class)->name('exams.answer-sheets');
+                    Route::get('exams/{exam}/analisis-butir', ItemAnalysisPrintController::class)->name('exams.item-analysis');
                 });
             })
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
