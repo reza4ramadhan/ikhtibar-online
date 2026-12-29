@@ -116,6 +116,7 @@ Terpasang (Fase 2): pemicu di `resources/js/exam.js` (`armLockTriggers`), endpoi
 - **Format impor SIATA belum dikonfirmasi.** Jangan menebak. Buat kelas export terpisah (`SiataExport`) yang mudah diubah setelah formatnya diketahui.
 - Terpasang (Fase 1): `ExamResultsExport` (lembar Rekap + Jawaban, tombol di G-10), `CohortPeriodRecapExport` (tombol "Unduh rekap nilai" di Kelas & Siswa), dan `SiataExport` (sementara = lembar Rekap, belum ada di UI). Semua teks ditulis sebagai string eksplisit (`SafeStringBinder`) untuk mencegah formula injection, dan setiap ekspor tercatat di audit log.
 - "PDF jawaban per siswa" (G-10) adalah halaman siap cetak (`/guru/exams/{exam}/lembar-jawaban`); guru memakai "Simpan sebagai PDF" di browser (DECISIONS #13).
+- "Cetak analisis" (G-10, tab Analisis butir) memakai cara yang sama (`/guru/exams/{exam}/analisis-butir`, DECISIONS #42).
 
 ## 10. Impor soal dari PDF dengan AI (Fase 3)
 

@@ -257,6 +257,12 @@ Keputusan pengguna: remedial memakai **ujian yang sama dengan soal yang sama**, 
 Prototype tidak punya frame remedial; tampilannya memakai komponen G-10 yang ada (modal Filament dengan tema, pil, teks `ik-muted`).
 Batas 60 ditulis sebagai konstanta `ScoringService::REMEDIAL_MAX_SCORE`; kalau lembaga mengubahnya, nilai akhir lama ikut berubah karena dihitung saat ditampilkan.
 
+### #42 — "Cetak analisis" di tab Analisis butir lewat cetak browser
+**Status:** Diterima (2026-12-29)
+Atas permintaan pengguna. Tombol "Cetak analisis" di kartu Ringkasan (G-10, tab Analisis butir) membuka halaman siap cetak di tab baru, dengan cara yang sama seperti lembar jawaban (#13), tanpa pustaka PDF. Isinya sama dengan tab (dari `ItemAnalysis`), tetapi teks soal ditulis utuh, dan kunci serta pengecoh yang jarang dipilih ditandai dengan tulisan supaya terbaca di cetakan hitam-putih.
+Aksesnya mengikuti halaman Hasil (`ExamPolicy::view`, MFA panel), dan setiap kali halaman dibuka tercatat di audit log (`exam.results_exported`, format `print_analysis`).
+Prototype tidak punya frame untuk ini; tampilannya memakai gaya lembar jawaban.
+
 ---
 
 ## Pertanyaan terbuka

@@ -268,6 +268,14 @@ class ExamResults extends Page
             ->url(fn () => route('filament.guru.exams.answer-sheets', $this->exam()), shouldOpenInNewTab: true);
     }
 
+    /** Tab Analisis butir (DECISIONS #42). */
+    public function printAnalysisAction(): Action
+    {
+        return Action::make('printAnalysis')->label('Cetak analisis')->color('gray')
+            ->tooltip('Membuka halaman siap cetak; bisa juga "Simpan sebagai PDF".')
+            ->url(fn () => route('filament.guru.exams.item-analysis', $this->exam()), shouldOpenInNewTab: true);
+    }
+
     public function releaseAction(): Action
     {
         return Action::make('release')->label('Rilis hasil ke siswa')->color('primary')

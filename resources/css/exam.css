@@ -338,11 +338,23 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .sheet-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; white-space: pre-line; }
 .sheet-table td[dir='auto'] { unicode-bidi: plaintext; }
 .sheet-table .pts { white-space: nowrap; font-weight: 700; }
+/* Cetak analisis butir (G-10, DECISIONS #42) */
+.analysis-sheet .sheet-table td { white-space: normal; line-height: 19px; }
+.analysis-sheet .sheet-table .analysis-options { white-space: nowrap; }
+.analysis-summary { display: flex; flex-wrap: wrap; gap: 12px 32px; margin: 0 0 16px; }
+.analysis-summary dt { font-size: 12px; line-height: 16px; color: var(--muted); }
+.analysis-summary dd { margin: 0; font-weight: 700; }
+.analysis-note { font-size: 13px; line-height: 20px; margin-bottom: 16px; }
+.analysis-options .is-key { font-weight: 700; color: var(--sage-ink); }
+.sheet-table .analysis-bad { font-weight: 600; color: var(--tomato-deep); }
+.analysis-guide { margin-top: 16px; font-size: 12px; line-height: 18px; color: var(--muted); break-inside: avoid; }
 @media print {
     .no-print { display: none !important; }
     body { background: #fff; }
     .sheets { padding: 0; max-width: none; }
     .sheet { box-shadow: none; border-radius: 0; padding: 0; break-after: page; }
+    .analysis-sheet { break-after: auto; }
+    .analysis-sheet tr { break-inside: avoid; }
 }
 
 /* Dialog konfirmasi & layar penuh (terkunci) */

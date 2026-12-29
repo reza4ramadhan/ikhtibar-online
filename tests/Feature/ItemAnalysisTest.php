@@ -13,6 +13,7 @@ use Livewire\Livewire;
 use Maatwebsite\Excel\Excel as ExcelFormat;
 use Maatwebsite\Excel\Facades\Excel;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use Spatie\Activitylog\Models\Activity;
 
 /**
  * 4 siswa mengumpulkan, 1 tidak hadir. Kunci semua soal = A (indeks 0).
@@ -107,6 +108,36 @@ it('menampilkan tab Analisis butir di halaman Hasil dan membuka Perbaiki kunci d
         ->call('openKey', $q2->id)
         ->assertSet('tab', 'kunci')
         ->assertSet('keyQuestionId', $q2->id);
+});
+
+it('halaman cetak analisis hanya untuk guru yang berhak, dan tercatat', function () {
+    $url = route('filament.guru.exams.item-analysis', $this->exam);
+    $this->get($url)->assertRedirect();
+
+    $this->actingAs($this->guru);
+    Livewire::test(ExamResults::class, ['record' => $this->exam->getRouteKey()])
+        ->set('tab', 'analisis')
+        ->assertSee('Cetak analisis')
+        ->assertSee($url);
+
+    $this->get($url)->assertOk()
+        ->assertSee($this->exam->title)
+        ->assertSee('A: 2 ✓ kunci')
+        ->assertSee('C: 0 (jarang dipilih)')
+        ->assertSee('Kosong: 1')
+        ->assertSee('Periksa kunci')
+        ->assertSee('Peserta kurang dari 20');
+    expect(Activity::where('event', 'exam.results_exported')->sole()->properties['format'])->toBe('print_analysis');
+
+    $this->actingAs(User::factory()->withMfa()->create());
+    $this->get($url)->assertForbidden();
+});
+
+it('halaman cetak analisis tanpa peserta menampilkan keterangan', function () {
+    $exam = Exam::factory()->ready()->create(['created_by' => $this->guru->id]);
+
+    $this->actingAs($this->guru)->get(route('filament.guru.exams.item-analysis', $exam))
+        ->assertOk()->assertSee('Belum ada siswa yang mengumpulkan');
 });
 
 it('ekspor Excel berisi lembar Analisis butir', function () {
